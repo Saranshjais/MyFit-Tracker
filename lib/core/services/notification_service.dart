@@ -66,8 +66,17 @@ class LocalNotificationService implements NotificationService {
     priority: Priority.high,
   );
 
+  static const _iosDetails = DarwinNotificationDetails(
+    presentAlert: true,
+    presentBadge: true,
+    presentSound: true,
+  );
+
   AndroidFlutterLocalNotificationsPlugin? get _android =>
       _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  IOSFlutterLocalNotificationsPlugin? get _ios =>
+      _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
 
   @override
   Future<void> init() async {
@@ -75,7 +84,14 @@ class LocalNotificationService implements NotificationService {
       tzdata.initializeTimeZones();
       await _setLocalTimezone();
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('ic_notification'),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        ),
       );
       _ready = true;
     } catch (e, st) {
@@ -107,19 +123,24 @@ class LocalNotificationService implements NotificationService {
   @override
   Future<bool> requestPermission() async {
     if (!_ready) return false;
-    return await _android?.requestNotificationsPermission() ?? true;
+    if (_android != null) return await _android?.requestNotificationsPermission() ?? true;
+    if (_ios != null) return await _ios?.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+    return true;
   }
 
   @override
   Future<bool> areEnabled() async {
     if (!_ready) return false;
-    return await _android?.areNotificationsEnabled() ?? true;
+    if (_android != null) return await _android?.areNotificationsEnabled() ?? true;
+    if (_ios != null) return (await _ios?.checkPermissions())?.isEnabled ?? false;
+    return true;
   }
 
   @override
   Future<bool> canScheduleExact() async {
     if (!_ready) return false;
-    return await _android?.canScheduleExactNotifications() ?? false;
+    if (_android != null) return await _android?.canScheduleExactNotifications() ?? false;
+    return true;
   }
 
   @override
@@ -140,7 +161,7 @@ class LocalNotificationService implements NotificationService {
     await _plugin.zonedSchedule(
       id: id,
       scheduledDate: tz.TZDateTime.from(at, tz.local),
-      notificationDetails: const NotificationDetails(android: _restChannel),
+      notificationDetails: const NotificationDetails(android: _restChannel, iOS: _iosDetails),
       androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
@@ -159,7 +180,7 @@ class LocalNotificationService implements NotificationService {
     await _plugin.zonedSchedule(
       id: id,
       scheduledDate: _nextInstance(hour, minute),
-      notificationDetails: const NotificationDetails(android: _remindersChannel),
+      notificationDetails: const NotificationDetails(android: _remindersChannel, iOS: _iosDetails),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
@@ -184,7 +205,7 @@ class LocalNotificationService implements NotificationService {
     await _plugin.zonedSchedule(
       id: id,
       scheduledDate: at,
-      notificationDetails: const NotificationDetails(android: _remindersChannel),
+      notificationDetails: const NotificationDetails(android: _remindersChannel, iOS: _iosDetails),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
