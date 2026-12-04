@@ -7,6 +7,9 @@ import '../../features/dashboard/home_screen.dart';
 import '../../features/exercises/exercise_detail_screen.dart';
 import '../../features/exercises/exercise_form_screen.dart';
 import '../../features/exercises/exercise_picker_screen.dart';
+import '../../features/form_coach/screens/coach_settings_screen.dart';
+import '../../features/form_coach/screens/form_coach_screen.dart';
+import '../../features/form_coach/screens/form_video_screen.dart';
 import '../../features/nutrition/quick_log/quick_log_screen.dart';
 import '../../features/nutrition/screens/add_food_screen.dart';
 import '../../features/nutrition/screens/diet_screen.dart';
@@ -50,6 +53,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
+      // Full screen, above the tab bar.
+      GoRoute(
+        path: '/form-check/video',
+        builder: (_, s) {
+          final video = s.extra as ({String path, String title});
+          return FormVideoScreen(path: video.path, title: video.title);
+        },
+      ),
+      GoRoute(
+        path: '/form-check/:id',
+        builder: (_, s) => FormCoachScreen(exerciseId: _intParam(s, 'id')!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [
@@ -165,6 +180,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen()),
                   GoRoute(path: 'reminders', builder: (_, _) => const RemindersScreen()),
                   GoRoute(path: 'units', builder: (_, _) => const UnitsScreen()),
+                  GoRoute(path: 'coach', builder: (_, _) => const CoachSettingsScreen()),
                   GoRoute(path: 'backup', builder: (_, _) => const BackupScreen()),
                   GoRoute(path: 'about', builder: (_, _) => const AboutScreen()),
                 ],

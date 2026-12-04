@@ -14,6 +14,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../exercises/exercise.dart';
 import '../../exercises/exercise_thumb.dart';
+import '../../form_coach/programs/form_programs.dart';
 import '../../settings/app_settings.dart';
 import '../models.dart';
 import '../rest_timer.dart';
@@ -444,6 +445,12 @@ class _CurrentExerciseHeader extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (formProgramFor(current.exercise) != null)
+                IconButton(
+                  tooltip: 'Check my form',
+                  icon: Icon(Icons.videocam, color: p.accentText),
+                  onPressed: () => context.push('/form-check/${current.exercise.id}'),
+                ),
               PopupMenuButton<String>(
                 tooltip: 'Exercise options',
                 onSelected: (a) => _menu(context, ref, a),

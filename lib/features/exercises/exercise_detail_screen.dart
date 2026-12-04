@@ -10,6 +10,7 @@ import '../../core/utils/units.dart';
 import '../../core/widgets/cards.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/feedback.dart';
+import '../form_coach/programs/form_programs.dart';
 import '../settings/app_settings.dart';
 import '../workout/screens/add_to_plan_sheet.dart';
 import '../workout/workout_calculations.dart';
@@ -85,6 +86,7 @@ class ExerciseDetailScreen extends ConsumerWidget {
                 ],
               ),
               if (e.description.isNotEmpty) ...[const SizedBox(height: 14), Text(e.description, style: t.bodyMedium)],
+              if (formProgramFor(e) != null) ...[const SizedBox(height: 14), FormCheckCard(exerciseId: e.id)],
               _MusclesSection(exercise: e),
               if (e.instructions.isNotEmpty) ...[
                 const SectionTitle('How to do it'),
@@ -302,6 +304,39 @@ class _RecordsSection extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Opens the live camera form coach for an exercise.
+class FormCheckCard extends StatelessWidget {
+  const FormCheckCard({super.key, required this.exerciseId});
+  final int exerciseId;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final t = Theme.of(context).textTheme;
+    return AppCard(
+      highlighted: true,
+      onTap: () => context.push('/form-check/$exerciseId'),
+      child: Row(
+        children: [
+          IconTile(icon: Icons.videocam, color: p.accentText, size: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Check my form', style: t.titleMedium),
+                const SizedBox(height: 2),
+                Text('The camera tracks your joints and tells you what to fix, live.', style: t.bodySmall),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, color: p.textMuted),
+        ],
+      ),
     );
   }
 }

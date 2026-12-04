@@ -6,11 +6,13 @@ import 'package:myfit_tracker/features/backup/backup_service.dart';
 import 'package:myfit_tracker/features/exercises/exercise.dart';
 import 'package:myfit_tracker/features/exercises/exercise_repository.dart';
 import 'package:myfit_tracker/features/exercises/muscles.dart';
+import 'package:myfit_tracker/features/form_coach/engine/phrases.dart';
 import 'package:myfit_tracker/features/nutrition/food_log_repository.dart';
 import 'package:myfit_tracker/features/nutrition/food_repository.dart';
 import 'package:myfit_tracker/features/nutrition/meal_repository.dart';
 import 'package:myfit_tracker/features/nutrition/nutrition_models.dart';
 import 'package:myfit_tracker/features/progress/body_repository.dart';
+import 'package:myfit_tracker/features/settings/app_settings.dart';
 import 'package:myfit_tracker/features/water/water_repository.dart';
 import 'package:myfit_tracker/features/workout/models.dart';
 import 'package:myfit_tracker/features/workout/plan_repository.dart';
@@ -553,6 +555,8 @@ void main() {
     final raw = await testDatabaseFactory.openDatabase(path);
     await raw.execute('ALTER TABLE exercises DROP COLUMN target_muscles');
     await raw.execute('ALTER TABLE exercises DROP COLUMN assist_muscles');
+    await raw.execute('ALTER TABLE app_settings DROP COLUMN coach_language');
+    await raw.execute('ALTER TABLE app_settings DROP COLUMN coach_voice');
     await raw.setVersion(2);
     await raw.close();
 
@@ -579,6 +583,57 @@ void main() {
     await BackupService(other).import(jsonDecode(jsonEncode(data)));
     final bench = (await ExerciseRepository(other).all()).firstWhere((e) => e.name == 'Bench Press');
     expect(bench.targetMuscles, [Muscle.chest]);
+    await other.close();
+  });
+
+  test('upgrades a version 3 database by adding form coach settings', () async {
+    final path = tempDatabasePath('v3');
+    var current = await openTestDatabase(path: path);
+    await SettingsRepository(current).save(const AppSettings(onboardingCompleted: true, glassSizeMl: 300));
+    await current.close();
+
+    final raw = await testDatabaseFactory.openDatabase(path);
+    await raw.execute('ALTER TABLE app_settings DROP COLUMN coach_language');
+    await raw.execute('ALTER TABLE app_settings DROP COLUMN coach_voice');
+    await raw.setVersion(3);
+    await raw.close();
+
+    current = await openTestDatabase(path: path);
+    final repo = SettingsRepository(current);
+    var settings = await repo.load();
+    expect(settings.onboardingCompleted, isTrue, reason: 'existing settings kept');
+    expect(settings.glassSizeMl, 300);
+    expect(settings.coachLanguage, CoachLanguage.english);
+    expect(settings.coachVoice, isTrue);
+
+    await repo.save(settings.copyWith(coachLanguage: CoachLanguage.hindi, coachVoice: false));
+    settings = await repo.load();
+    expect(settings.coachLanguage, CoachLanguage.hindi);
+    expect(settings.coachVoice, isFalse);
+    await current.close();
+  });
+
+  test('form coach settings survive backup and restore; older backups get defaults', () async {
+    await SettingsRepository(db).save(const AppSettings(coachLanguage: CoachLanguage.hindi, coachVoice: false));
+    final data = jsonDecode(await BackupService(db).exportJson()) as Map<String, dynamic>;
+
+    final other = await openTestDatabase();
+    await BackupService(other).import(jsonDecode(jsonEncode(data)));
+    var restored = await SettingsRepository(other).load();
+    expect(restored.coachLanguage, CoachLanguage.hindi);
+    expect(restored.coachVoice, isFalse);
+
+    // A backup made before the form coach existed.
+    data['schemaVersion'] = 3;
+    for (final row in (data['tables'] as Map)['app_settings'] as List) {
+      (row as Map)
+        ..remove('coach_language')
+        ..remove('coach_voice');
+    }
+    await BackupService(other).import(jsonDecode(jsonEncode(data)));
+    restored = await SettingsRepository(other).load();
+    expect(restored.coachLanguage, CoachLanguage.english);
+    expect(restored.coachVoice, isTrue);
     await other.close();
   });
 }

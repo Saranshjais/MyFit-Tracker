@@ -17,6 +17,8 @@ The visual design follows `Neon Fitness App UI Collage.png` (dark, charcoal surf
 - Unfinished sessions are saved continuously and survive closing the app; discarding asks for confirmation.
 - Summary after finishing: completed sets and exercises, duration, external-load volume (bodyweight and timed sets are listed separately), and personal records. A first session never counts as a record.
 - Workout history with per-session detail; edit duration or notes, delete a session.
+- **Live form coach** for all 53 bundled exercises: open an exercise (or the current exercise in a live session) and tap **Check my form**. The camera draws lines between your joints. When something is off, the joint turns red and the coach says what to fix (*"Push your knees out, in line with your toes"*, *"Hips are sagging. Tighten your core"*), one fix at a time, most important first. It waits until a fault lasts about half a second, doesn't repeat itself every few seconds and says *"Good, that is it"* when you fix it. It also guides set-up (*"Turn sideways…"*, *"I can't see your feet…"*). English or Hindi, chosen in More › Form Coach; spoken with the phone's text-to-speech voice, or text only. Rep counting is deliberately not part of it.
+- **Form check videos:** tap the record button on the coach screen to record exactly what you see, including the joint lines, red joints, written fixes and the coach's voice. Afterwards, play it back, **Save** it to the gallery (MyFit album) or **Share** it. Recording uses Android's screen recording, so Android asks permission each time, and it stops automatically if you leave the app.
 
 **Nutrition**
 - Daily food diary with date navigation, meal categories (Breakfast, Lunch, Evening Snack, Dinner, Other Snacks, plus your own).
@@ -54,12 +56,17 @@ The visual design follows `Neon Fitness App UI Collage.png` (dark, charcoal surf
 | Charts | `fl_chart` |
 | Notifications | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
 | Backup files | `file_picker` (Android system file dialogs) |
+| Form coach | `camera`, Google ML Kit pose detection (`google_mlkit_pose_detection`, on-device), `flutter_tts` |
+| Form videos | Android MediaProjection + MediaRecorder (`MainActivity.kt`, `ScreenRecordService.kt`), `video_player`, `gal`, `share_plus` |
 | Tests | `flutter_test`, `sqflite_common_ffi` (real SQLite in tests) |
 
 Decisions:
 - **sqflite instead of Drift.** The project already used sqflite, and plain SQL keeps migrations explicit without a code-generation step.
 - **Settings live in the database, not shared_preferences,** so backup and restore include them.
 - **No exercise photos.** The body diagram is drawn in code, so a missing image can never break a screen.
+- **Form coach rules are plain Dart, one program per exercise** (`lib/features/form_coach/programs/`). Each program names the camera view it needs (side-on or facing the phone), the joints that must be visible, the main movement (usually one joint angle, used to find the bottom and top of each rep) and its checks. A check is a joint-angle or position test with a fix in English and Hindi, a priority (safety first) and a timing: every frame, while moving, at the deepest point, at the start position, or over the whole rep. The engine (`lib/features/form_coach/engine/`) has no camera code, so it is unit-tested with stick-figure poses.
+- **Videos are made by recording the coach screen** rather than drawing on camera video afterwards. What you see is exactly what gets saved, with no video processing code.
+- **Limits are stated, not hidden.** On bench, machine and cable exercises the equipment hides some joints, so those programs check less and say so in the coach's "What the coach checks" sheet. Thresholds are deliberately lenient: missing a small fault is better than nagging good form. They are best tuned against real workouts.
 
 ## Project structure
 
@@ -76,6 +83,8 @@ lib/
     widgets/                Cards, rings, dialogs, empty/error/loading states, inputs
   features/
     onboarding/  dashboard/  profile/  exercises/  workout/  nutrition/
+    form_coach/             engine/ (pose maths, rep turns, faults, coach pacing), programs/ (53 exercises),
+                            device/ (camera + ML Kit, voice, screen recorder), screens/
     water/  progress/  reminders/  settings/  backup/
 assets/data/
   exercises.json            Exercise library: instructions, main and supporting muscles
@@ -109,7 +118,7 @@ flutter run            # with a phone or emulator connected
 ```bash
 dart format lib test   # line width 120 is set in analysis_options.yaml
 flutter analyze
-flutter test           # 120 tests: unit, database and widget
+flutter test           # 201 tests: unit, database and widget
 ```
 
 The database tests run real SQLite through `sqflite_common_ffi`, so no device is needed.
@@ -121,10 +130,10 @@ flutter build apk --debug
 # → build/app/outputs/flutter-apk/app-debug.apk
 
 flutter build apk --release
-# → build/app/outputs/flutter-apk/app-release.apk  (~57 MB, all CPU types)
+# → build/app/outputs/flutter-apk/app-release.apk  (~100 MB, all CPU types; the on-device pose model is most of it)
 
 flutter build apk --release --split-per-abi
-# → smaller per-CPU APKs; most phones need app-arm64-v8a-release.apk
+# → smaller per-CPU APKs (~62 MB); most phones need app-arm64-v8a-release.apk
 ```
 
 ### Release signing
@@ -184,7 +193,7 @@ More › Backup & Restore.
 
 The app does **not** back up to any cloud, and Android auto-backup is disabled for privacy. Uninstalling deletes the data, so export regularly.
 
-**Permissions.** Notifications, vibration, reminder alarms (including after a restart) and the microphone. There is no internet permission. The microphone is used only while you tap **Speak**; Android's speech service (usually Google's) turns speech into text and may send the audio to its servers unless an offline speech pack is installed. Typing a meal stays entirely on the phone.
+**Permissions.** Notifications, vibration, reminder alarms (including after a restart), the microphone, the camera, and screen recording (a foreground service while a video is recorded). There is no internet permission: ML Kit's library asks for it for optional usage reporting, and the app manifest removes it (`tools:node="remove"`), since the pose model is built into the app. Debug builds keep internet for `flutter run`. The microphone is used while you tap **Speak** (Android's speech service, usually Google's, turns speech into text and may send the audio to its servers unless an offline speech pack is installed; typing a meal stays entirely on the phone) and for the sound in form-check videos. The camera picture is analysed on the phone and never stored; form-check videos are kept in the app's cache until you save them to the gallery; leaving the review without saving deletes the video, and any left behind (for example if the app was closed during the review) are cleared the next time you record. Videos leave the phone only if you share them. On Android 10 and older, saving to the gallery uses the storage permission (`WRITE_EXTERNAL_STORAGE`, limited to API 29 and below, with `requestLegacyExternalStorage`); the implied read permission is removed.
 
 ## Nutrition data: sources and limits
 
@@ -236,3 +245,8 @@ None of this is medical advice.
 9. Switch the theme to Light and restart the app → still light.
 10. Export a backup → reset all data → restore the backup → everything is back.
 11. Turn on reminders → allow notifications → reminders arrive at the chosen times.
+12. Form coach, squat: Workout › Library › Squat › **Check my form** → allow the camera → stand side-on ~2.5 m away → "I can see you…" → squat shallow → "Go lower…" with hip and knee red → squat to parallel → no correction. Face the phone and let your knees cave in → "Push your knees out…" on the caving knee.
+13. Form coach, push-up and plank: side-on on the floor → let the hips sag → "Hips are sagging…" → fix it → "Good, that is it".
+14. More › Form Coach › Hindi → open the coach → lines are in Hindi, spoken if the phone has a Hindi voice (otherwise a note says text only). Mute/unmute from the coach screen.
+15. Tap record → allow screen recording (and the microphone the first time) → do a few reps → stop → the video plays with the joint lines and fixes → Save (appears in the gallery's MyFit album) → Share to another app. Start another recording and press Home: recording stops, and the review opens when you come back.
+16. Check that the joint lines sit on your body with both the front and back camera (the front camera preview is mirrored).

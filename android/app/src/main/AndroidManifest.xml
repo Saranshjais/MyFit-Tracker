@@ -1,6 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Reminders and the rest-timer alert. No other permissions are needed:
-         the app is offline and stores everything on the device. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Reminders and the rest-timer alert. The app is offline and stores
+         everything on the device. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Lets scheduled reminders survive a phone restart. -->
@@ -8,15 +9,39 @@
     <!-- Optional: lets the rest-timer alert fire on time. Without it the app
          falls back to inexact scheduling. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Only used when you tap the mic to speak a meal. The phone's speech
-         service turns it into text; this app still has no internet access. -->
+    <!-- Used when you tap the mic to speak a meal (the phone's speech service
+         turns it into text) and for the sound in form-check videos. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Form coach: the live camera picture is checked for body position on
+         the phone itself and never saved or sent. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false"
+        tools:replace="android:required" />
+    <!-- Form coach videos: Android's screen recording runs in a foreground
+         service with a notification while a video is being recorded. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- The body-tracking library asks for internet for optional usage
+         reporting. The pose model is built into the app, so internet is
+         removed to keep the app fully offline. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Saving form-check videos to the gallery on Android 10 and older. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29"
+        tools:replace="android:maxSdkVersion" />
+    <!-- Implied by the permission above, but never needed: the app reads no
+         shared files (backups are opened through Android's file picker). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
 
     <application
         android:label="MyFit Tracker"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -36,6 +61,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ScreenRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -66,6 +96,10 @@
         <!-- Lets the app find the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Lets the form coach find the phone's text-to-speech voice. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 </manifest>

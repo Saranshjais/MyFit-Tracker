@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/utils/units.dart';
+import '../form_coach/engine/phrases.dart';
 
 @immutable
 class AppSettings {
@@ -15,6 +16,8 @@ class AppSettings {
     this.defaultRestSeconds = 90,
     this.glassSizeMl = 250,
     this.onboardingCompleted = false,
+    this.coachLanguage = CoachLanguage.english,
+    this.coachVoice = true,
   });
 
   final ThemeMode themeMode;
@@ -26,6 +29,12 @@ class AppSettings {
   /// Size of one "glass" for quick water logging.
   final double glassSizeMl;
   final bool onboardingCompleted;
+
+  /// Language the form coach speaks and writes in.
+  final CoachLanguage coachLanguage;
+
+  /// Whether the form coach speaks its corrections aloud.
+  final bool coachVoice;
 
   factory AppSettings.fromMap(Map<String, Object?> m) => AppSettings(
     themeMode: switch (m['theme']) {
@@ -39,6 +48,8 @@ class AppSettings {
     defaultRestSeconds: (m['default_rest_seconds'] as int?) ?? 90,
     glassSizeMl: (m['glass_size_ml'] as num?)?.toDouble() ?? 250,
     onboardingCompleted: m['onboarding_completed'] == 1,
+    coachLanguage: CoachLanguage.fromCode(m['coach_language']),
+    coachVoice: m['coach_voice'] != 0,
   );
 
   Map<String, Object?> toMap() => {
@@ -53,6 +64,8 @@ class AppSettings {
     'default_rest_seconds': defaultRestSeconds,
     'glass_size_ml': glassSizeMl,
     'onboarding_completed': onboardingCompleted ? 1 : 0,
+    'coach_language': coachLanguage.code,
+    'coach_voice': coachVoice ? 1 : 0,
   };
 
   AppSettings copyWith({
@@ -63,6 +76,8 @@ class AppSettings {
     int? defaultRestSeconds,
     double? glassSizeMl,
     bool? onboardingCompleted,
+    CoachLanguage? coachLanguage,
+    bool? coachVoice,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     weightUnit: weightUnit ?? this.weightUnit,
@@ -71,6 +86,8 @@ class AppSettings {
     defaultRestSeconds: defaultRestSeconds ?? this.defaultRestSeconds,
     glassSizeMl: glassSizeMl ?? this.glassSizeMl,
     onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+    coachLanguage: coachLanguage ?? this.coachLanguage,
+    coachVoice: coachVoice ?? this.coachVoice,
   );
 }
 

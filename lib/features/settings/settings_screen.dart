@@ -150,6 +150,13 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.go('/more/reminders'),
                 ),
                 NavRow(
+                  icon: Icons.accessibility_new,
+                  color: p.accentText,
+                  title: 'Form Coach',
+                  subtitle: '${settings.coachLanguage.label} · voice ${settings.coachVoice ? 'on' : 'off'}',
+                  onTap: () => context.go('/more/coach'),
+                ),
+                NavRow(
                   icon: Icons.square_foot,
                   color: const Color(0xFFB07CF2),
                   title: 'Units',

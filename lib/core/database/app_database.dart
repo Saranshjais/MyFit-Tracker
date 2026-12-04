@@ -16,13 +16,15 @@ import 'seed_data.dart';
 ///   converted into completed workout sessions without set details.
 /// * v3: `exercises.target_muscles` and `exercises.assist_muscles` (muscle ids
 ///   from `Muscle`); bundled exercises are filled in from the seed file.
+/// * v4: `app_settings.coach_language` and `app_settings.coach_voice` for the
+///   form coach.
 class AppDatabase {
   AppDatabase._(this.db, this.seed);
 
   final Database db;
   final SeedData seed;
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   static const fileName = 'myfit_tracker.db';
 
   /// Tables in foreign-key order: parents before children. Deletes run in
@@ -69,6 +71,7 @@ class AppDatabase {
           // Schema changes first, oldest to newest, then data backfills.
           if (from < 2) await _addV2Schema(db);
           if (from < 3) await _addV3Schema(db);
+          if (from < 4) await _addV4Schema(db);
           if (from < 2) {
             await _seedAll(db, seed);
             await _convertV1Completions(db);
@@ -128,7 +131,9 @@ class AppDatabase {
       water_unit TEXT NOT NULL DEFAULT 'ml',
       default_rest_seconds INTEGER NOT NULL DEFAULT 90 CHECK (default_rest_seconds BETWEEN 0 AND 3600),
       glass_size_ml REAL NOT NULL DEFAULT 250 CHECK (glass_size_ml > 0),
-      onboarding_completed INTEGER NOT NULL DEFAULT 0
+      onboarding_completed INTEGER NOT NULL DEFAULT 0,
+      $_coachLanguageColumn,
+      $_coachVoiceColumn
     )''',
     '''
     CREATE TABLE user_profile(
@@ -485,6 +490,22 @@ class AppDatabase {
   static Future<void> _addV3Schema(Database db) async {
     await db.execute("ALTER TABLE exercises ADD COLUMN target_muscles TEXT NOT NULL DEFAULT ''");
     await db.execute("ALTER TABLE exercises ADD COLUMN assist_muscles TEXT NOT NULL DEFAULT ''");
+  }
+
+  static const _coachLanguageColumn =
+      "coach_language TEXT NOT NULL DEFAULT 'en' CHECK (coach_language IN ('en', 'hi'))";
+  static const _coachVoiceColumn = 'coach_voice INTEGER NOT NULL DEFAULT 1';
+
+  /// v3 → v4 schema: form coach language and voice. A database coming from v1
+  /// already got these columns when its settings table was created.
+  static Future<void> _addV4Schema(Database db) async {
+    final columns = (await db.rawQuery('PRAGMA table_info(app_settings)')).map((r) => r['name']).toSet();
+    if (!columns.contains('coach_language')) {
+      await db.execute('ALTER TABLE app_settings ADD COLUMN $_coachLanguageColumn');
+    }
+    if (!columns.contains('coach_voice')) {
+      await db.execute('ALTER TABLE app_settings ADD COLUMN $_coachVoiceColumn');
+    }
   }
 
   /// v1 only recorded "exercise X was done on date Y". Each date becomes one

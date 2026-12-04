@@ -1,0 +1,461 @@
+import '../engine/form_program.dart';
+import '../engine/phrases.dart';
+import '../engine/pose.dart';
+import '../engine/pose_view.dart';
+import 'common_checks.dart';
+
+/// Hands to one side of the hips (Russian twist), torso lengths × 100.
+double _twist(PoseView p) => 100 * (p.midWrist.dx - p.midHip.dx) / p.torsoLength;
+
+/// The side lower on screen when lying on one side facing the phone.
+SideJoints _lowerSide(PoseView p) =>
+    p[Joint.leftShoulder].dy >= p[Joint.rightShoulder].dy ? SideJoints.left : SideJoints.right;
+
+const _postureOnly = Phrase(
+  'The coach checks your posture: torso and head. Foot strike is too quick to judge.',
+  'कोच आपका पोस्चर देखता है: धड़ और सिर। पैर कैसे पड़ते हैं, यह बहुत तेज़ होता है।',
+);
+
+final coreCardioPrograms = <FormProgram>[
+  FormProgram(
+    exercise: 'Plank',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.elbow, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: Setups.floorSide,
+    viewCue: const Phrase('Get into position side-on to the phone', 'फ़ोन की ओर साइड करके पोज़िशन लें'),
+    isHold: true,
+    checks: [
+      hipSag(),
+      hipPike(),
+      headInLine(minAngle: 145),
+      FormCheck(
+        id: 'elbows_under',
+        cue: const Phrase('Put your elbows right under your shoulders', 'कोहनियाँ कंधों के ठीक नीचे रखें'),
+        priority: Priority.detail,
+        test: (p, _) => faultIf(p.across(p.near.elbow, p.near.shoulder) > 0.4, {p.near.elbow}),
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Side Plank',
+    view: CameraView.front,
+    needs: const {JointRole.shoulder, JointRole.elbow, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: const Phrase(
+      'Put the phone on the floor about 2 m away, with your chest facing it',
+      'फ़ोन को ज़मीन पर लगभग 2 मीटर दूर रखें, आपकी छाती उसकी ओर हो',
+    ),
+    viewCue: const Phrase('Turn so your chest faces the phone', 'ऐसे मुड़ें कि छाती फ़ोन की ओर हो'),
+    isHold: true,
+    checks: [
+      FormCheck(
+        id: 'hip_sag',
+        cue: const Phrase('Lift your hips up, keep a straight line', 'कूल्हे ऊपर उठाएँ, शरीर सीधा रखें'),
+        priority: Priority.safety,
+        test: (p, _) => faultIf(p.belowLineOf(p.midHip, p.midShoulder, p.midAnkle) > 0.15, hips),
+      ),
+      FormCheck(
+        id: 'hip_pike',
+        cue: Cues.hipsHigh,
+        test: (p, _) => faultIf(p.belowLineOf(p.midHip, p.midShoulder, p.midAnkle) < -0.3, hips),
+      ),
+      FormCheck(
+        id: 'elbow_under',
+        cue: const Phrase('Put your elbow right under your shoulder', 'कोहनी को कंधे के ठीक नीचे रखें'),
+        priority: Priority.detail,
+        test: (p, _) {
+          final s = _lowerSide(p);
+          return faultIf(p.across(s.elbow, s.shoulder) > 0.35, {s.elbow});
+        },
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Crunch',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
+    setup: Setups.floorSide,
+    viewCue: Setups.seeFromSide,
+    driver: Driver((p) => p.fromLevel(p.near.hip, p.near.shoulder), workIsLower: false, minRange: 12, reversal: 4),
+    checks: [
+      headInLine(
+        minAngle: 130,
+        cue: const Phrase(
+          "Don't pull on your head. Keep a gap under your chin",
+          'सिर को हाथों से न खींचें, ठोड़ी के नीचे जगह रखें',
+        ),
+      ),
+      rangeCheck(
+        id: 'lift',
+        cue: const Phrase('Lift your shoulder blades off the floor', 'कंधों को ज़मीन से थोड़ा ऊपर उठाएँ'),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.fromLevel(p.near.hip, p.near.shoulder),
+        atLeast: 18,
+        joints: (p) => {p.near.shoulder},
+      ),
+      rangeCheck(
+        id: 'not_situp',
+        cue: const Phrase("Curl up only partway, this isn't a sit-up", 'बस आधा ऊपर उठें, यह सिट-अप नहीं है'),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.fromLevel(p.near.hip, p.near.shoulder),
+        atMost: 60,
+        joints: (p) => {p.near.shoulder, p.near.hip},
+        priority: Priority.detail,
+      ),
+      tempo(
+        maxSpeed: 150,
+        direction: -1,
+        cue: const Phrase('Lower down slowly', 'धीरे-धीरे नीचे आएँ'),
+        joints: (p) => {p.near.shoulder},
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Hanging Leg Raise',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
+    setup: const Phrase(
+      'Put the phone side-on to the bar, far enough to see you from hands to feet',
+      'फ़ोन को बार के साइड में इतनी दूर रखें कि हाथ से पैर तक दिखें',
+    ),
+    viewCue: Setups.seeFromSide,
+    driver: Driver((p) => p.hipAngle(), workIsLower: true, minRange: 40),
+    metrics: {'lean': (p) => p.torsoLean},
+    checks: [
+      // The body tilts a little as the legs rise; only a big rock is a swing.
+      FormCheck(
+        id: 'swing',
+        cue: const Phrase('Stop swinging, control the movement', 'झूलना बंद करें, कंट्रोल से करें'),
+        timing: CheckTiming.perRep,
+        test: (p, m) => faultIf(m.range('lean') > 30, {p.near.shoulder, p.near.hip}),
+      ),
+      rangeCheck(
+        id: 'height',
+        cue: const Phrase('Raise your knees up to hip height', 'घुटनों को कूल्हे की ऊँचाई तक उठाएँ'),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.hipAngle(),
+        atMost: 100,
+        joints: (p) => {p.near.knee, p.near.hip},
+      ),
+      tempo(
+        maxSpeed: 250,
+        direction: -1,
+        cue: const Phrase('Lower your legs slowly', 'पैर धीरे-धीरे नीचे लाएँ'),
+        joints: (p) => {p.near.knee},
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Russian Twist',
+    view: CameraView.front,
+    needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee},
+    setup: const Phrase(
+      'Sit facing the phone, about 2 m away, phone on the floor',
+      'फ़ोन की ओर मुँह करके बैठें, लगभग 2 मीटर दूर, फ़ोन ज़मीन पर',
+    ),
+    viewCue: const Phrase('Sit facing the phone', 'फ़ोन की ओर मुँह करके बैठें'),
+    limited: const Phrase(
+      'Facing the phone, the coach checks how far and how evenly you twist, not your back angle.',
+      'सामने से कोच देखता है कि आप कितना और कितना बराबर घूमते हैं, पीठ का कोण नहीं।',
+    ),
+    driver: const Driver(_twist, workIsLower: false, minRange: 40, reversal: 10),
+    metrics: const {'twist': _twist},
+    checks: [
+      rangeCheck(
+        id: 'reach_one',
+        cue: _twistFurther,
+        timing: CheckTiming.atPeak,
+        value: _twist,
+        atLeast: 35,
+        joints: (_) => wrists,
+      ),
+      rangeCheck(
+        id: 'reach_other',
+        cue: _twistFurther,
+        timing: CheckTiming.atRest,
+        value: (p) => -_twist(p),
+        atLeast: 35,
+        joints: (_) => wrists,
+      ),
+      FormCheck(
+        id: 'even',
+        cue: const Phrase('Twist equally to both sides', 'दोनों तरफ़ बराबर घुमाएँ'),
+        timing: CheckTiming.perRep,
+        test: (p, m) {
+          final s = m.stats['twist'];
+          if (s == null) return null;
+          return faultIf((s.max + s.min).abs() > 25, wrists);
+        },
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Cable Crunch',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
+    setup: Setups.machineSide,
+    viewCue: Setups.seeFromSide,
+    limited: const Phrase(
+      'The coach checks that your hips stay still and how far you crunch.',
+      'कोच देखता है कि कूल्हे स्थिर रहें और आप कितना मुड़ते हैं।',
+    ),
+    driver: Driver((p) => p.torsoLean, workIsLower: false, minRange: 15, reversal: 5),
+    metrics: {'lean': (p) => p.torsoLean, 'hip_x': (p) => p.ahead(p.near.hip, p.near.knee)},
+    checks: [
+      FormCheck(
+        id: 'hips_still',
+        cue: const Phrase('Keep your hips still, crunch with your abs', 'कूल्हे स्थिर रखें, पेट से मोड़ें'),
+        timing: CheckTiming.perRep,
+        test: (p, m) => faultIf(m.range('hip_x') > 0.2, {p.near.hip}),
+      ),
+      FormCheck(
+        id: 'range',
+        cue: const Phrase(
+          'Crunch further, bring your elbows towards your knees',
+          'और मोड़ें, कोहनियाँ घुटनों की ओर लाएँ',
+        ),
+        timing: CheckTiming.perRep,
+        priority: Priority.range,
+        test: (p, m) => faultIf(m.range('lean') < 25, {p.near.shoulder}),
+      ),
+      tempo(
+        maxSpeed: 150,
+        direction: -1,
+        cue: const Phrase('Come back up slowly', 'धीरे-धीरे ऊपर आएँ'),
+        joints: (p) => {p.near.shoulder},
+      ),
+    ],
+  ),
+
+  // --- Cardio ---------------------------------------------------------------
+  FormProgram(
+    exercise: 'Treadmill Run',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: const Phrase(
+      'Put the phone beside the treadmill, side-on, so it sees your whole body',
+      'फ़ोन को ट्रेडमिल के बगल में रखें ताकि पूरा शरीर साइड से दिखे',
+    ),
+    limited: _postureOnly,
+    checks: [
+      leanForward(
+        maxLean: 20,
+        cue: const Phrase('Run tall, lean only slightly forward', 'सीधे होकर दौड़ें, बस थोड़ा आगे झुकें'),
+      ),
+      leanBack(maxLean: 10, cue: const Phrase('Lean slightly forward, not back', 'थोड़ा आगे झुकें, पीछे नहीं')),
+      headInLine(minAngle: 145, cue: _lookAhead),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Brisk Walk',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: const Phrase(
+      'Walk on a treadmill side-on to the phone, or back and forth across its view',
+      'फ़ोन के साइड में ट्रेडमिल पर चलें, या उसके सामने से आगे-पीछे चलें',
+    ),
+    limited: _postureOnly,
+    checks: [
+      leanForward(maxLean: 15, cue: const Phrase('Walk tall, keep your chest up', 'सीधे होकर चलें, छाती ऊपर')),
+      leanBack(maxLean: 8),
+      headInLine(minAngle: 145, cue: _lookAhead),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Cycling',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: const Phrase(
+      'Put the phone side-on to the bike, about 2 m away, level with the seat',
+      'फ़ोन को साइकिल के साइड में, लगभग 2 मीटर दूर, सीट की ऊँचाई पर रखें',
+    ),
+    viewCue: Setups.seeFromSide,
+    limited: const Phrase(
+      'The coach checks your seat height from your knee bend at the bottom of each pedal stroke.',
+      'कोच हर पैडल के सबसे नीचे घुटने के मोड़ से सीट की ऊँचाई जाँचता है।',
+    ),
+    driver: Driver((p) => p.kneeAngle(), workIsLower: false, minRange: 30),
+    checks: [
+      rangeCheck(
+        id: 'seat_high',
+        cue: const Phrase(
+          'Seat looks too high, your knee nearly locks',
+          'सीट ज़्यादा ऊँची लग रही है, घुटना लगभग लॉक हो रहा है',
+        ),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.kneeAngle(),
+        atMost: 160,
+        joints: (p) => {p.near.knee},
+        priority: Priority.technique,
+      ),
+      rangeCheck(
+        id: 'seat_low',
+        cue: const Phrase('Seat looks too low, raise it a little', 'सीट नीची लग रही है, थोड़ा ऊपर करें'),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.kneeAngle(),
+        atLeast: 135,
+        joints: (p) => {p.near.knee},
+        priority: Priority.technique,
+      ),
+      headInLine(minAngle: 130, cue: const Phrase('Relax your neck and look ahead', 'गर्दन ढीली रखें और सामने देखें')),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Rowing Machine',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: Setups.machineSide,
+    viewCue: Setups.seeFromSide,
+    driver: Driver((p) => p.kneeAngle(), workIsLower: false, minRange: 40),
+    // The finish and catch are judged over the whole stroke: the legs
+    // straighten before the arms finish pulling.
+    metrics: {'lean': (p) => p.torsoLean, 'elbow': (p) => p.elbowAngle()},
+    checks: [
+      FormCheck(
+        id: 'layback',
+        cue: const Phrase("Don't lean back too far at the finish", 'फ़िनिश पर ज़्यादा पीछे न झुकें'),
+        timing: CheckTiming.perRep,
+        test: (p, m) => faultIf((m.stats['lean']?.min ?? 0) < -35, {p.near.shoulder, p.near.hip}),
+      ),
+      FormCheck(
+        id: 'overreach',
+        cue: const Phrase("Don't reach too far forward at the catch", 'कैच पर ज़्यादा आगे न झुकें'),
+        timing: CheckTiming.perRep,
+        test: (p, m) => faultIf((m.stats['lean']?.max ?? 0) > 35, {p.near.shoulder, p.near.hip}),
+      ),
+      FormCheck(
+        id: 'legs_first',
+        cue: const Phrase(
+          'Push with your legs first, then pull with your arms',
+          'पहले पैरों से धक्का दें, फिर हाथों से खींचें',
+        ),
+        timing: CheckTiming.whileMoving,
+        test: (p, m) =>
+            faultIf(m.direction == 1 && p.kneeAngle() < 120 && p.elbowAngle() < 150, {p.near.elbow, p.near.knee}),
+      ),
+      FormCheck(
+        id: 'finish',
+        cue: const Phrase('Finish the pull, handle to your lower ribs', 'हैंडल को निचली पसलियों तक खींचें'),
+        timing: CheckTiming.perRep,
+        priority: Priority.detail,
+        test: (p, m) => faultIf((m.stats['elbow']?.min ?? 0) > 140, {p.near.elbow}),
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Jump Rope',
+    view: CameraView.front,
+    needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: Setups.standFront,
+    limited: const Phrase(
+      'The coach checks your arms. Jump height and landing are too quick to judge.',
+      'कोच आपके हाथ देखता है। कूदने की ऊँचाई और लैंडिंग बहुत तेज़ होती है।',
+    ),
+    checks: [
+      FormCheck(
+        id: 'elbows_close',
+        cue: const Phrase(
+          'Keep your elbows close, turn the rope with your wrists',
+          'कोहनियाँ पास रखें, रस्सी कलाई से घुमाएँ',
+        ),
+        test: (p, _) => eachSide((s) => faultIf(p.across(s.elbow, s.shoulder) > 0.35, {s.elbow})),
+      ),
+      FormCheck(
+        id: 'hands_low',
+        cue: const Phrase('Keep your hands at hip height', 'हाथ कूल्हे की ऊँचाई पर रखें'),
+        test: (p, _) => eachSide((s) => faultIf(p.above(s.wrist, s.hip) > 0.5, {s.wrist})),
+      ),
+    ],
+  ),
+
+  // --- Full body ------------------------------------------------------------
+  FormProgram(
+    exercise: 'Kettlebell Swing',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: Setups.standSide,
+    driver: Driver((p) => p.hipAngle(), workIsLower: true, minRange: 40),
+    goodRep: const Phrase('Powerful swing', 'बढ़िया स्विंग'),
+    checks: [
+      leanBack(
+        maxLean: 10,
+        timing: CheckTiming.atRest,
+        cue: const Phrase("Stand tall at the top, don't lean back", 'ऊपर सीधे खड़े हों, पीछे न झुकें'),
+        priority: Priority.safety,
+      ),
+      backFlat(),
+      rangeCheck(
+        id: 'hinge',
+        cue: const Phrase("Hinge at your hips, don't squat the swing", 'कूल्हों से झुकें, स्क्वाट न करें'),
+        timing: CheckTiming.atPeak,
+        value: (p) => p.kneeAngle(),
+        atLeast: 120,
+        joints: (p) => {p.near.knee},
+        priority: Priority.technique,
+      ),
+      FormCheck(
+        id: 'arms_relaxed',
+        cue: const Phrase(
+          'Let the bell float to chest height, drive with your hips',
+          'केटलबेल को छाती तक ही आने दें, ताकत कूल्हों से लगाएँ',
+        ),
+        timing: CheckTiming.atRest,
+        test: (p, _) => faultIf(p.above(p.near.wrist, p.near.shoulder) > 0.1, {p.near.wrist, p.near.shoulder}),
+      ),
+      rangeCheck(
+        id: 'hip_snap',
+        cue: const Phrase('Snap your hips forward and stand tall', 'कूल्हे आगे धकेलें और सीधे खड़े हों'),
+        timing: CheckTiming.atRest,
+        value: (p) => p.hipAngle(),
+        atLeast: 160,
+        joints: (p) => {p.near.hip},
+      ),
+    ],
+  ),
+
+  FormProgram(
+    exercise: 'Burpee',
+    view: CameraView.side,
+    needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
+    setup: Setups.floorSide,
+    limited: const Phrase(
+      'Burpees are fast. The coach checks your plank and that you stand up fully.',
+      'बर्पी तेज़ होती है। कोच आपका प्लैंक और पूरा खड़ा होना चेक करता है।',
+    ),
+    driver: Driver((p) => 90 - p.fromLevel(p.near.hip, p.near.shoulder), workIsLower: false, minRange: 50),
+    checks: [
+      FormCheck(
+        id: 'plank_line',
+        cue: const Phrase('Keep your body straight in the plank', 'प्लैंक में शरीर सीधा रखें'),
+        priority: Priority.safety,
+        test: (p, _) {
+          final s = p.near;
+          final inPlank = p.fromLevel(s.shoulder, s.ankle) < 25;
+          return faultIf(inPlank && p.belowLine(s.hip, s.shoulder, s.ankle) > 0.18, {s.hip});
+        },
+      ),
+      rangeCheck(
+        id: 'stand_tall',
+        cue: const Phrase('Stand up fully at the top', 'ऊपर पूरा सीधा खड़े हों'),
+        timing: CheckTiming.atRest,
+        value: (p) => p.hipAngle(),
+        atLeast: 160,
+        joints: (p) => {p.near.hip},
+      ),
+    ],
+  ),
+];
+
+const _twistFurther = Phrase(
+  'Twist further, take your hands beside your hip',
+  'और घुमाएँ, हाथ कूल्हे के बगल तक ले जाएँ',
+);
+const _lookAhead = Phrase('Look ahead, not down at your feet', 'सामने देखें, पैरों की ओर नहीं');
