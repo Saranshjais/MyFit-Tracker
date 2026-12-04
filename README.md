@@ -158,10 +158,12 @@ Never commit the keystore or `key.properties`.
 ### Troubleshooting
 
 - **`Could not close incremental caches` during a Kotlin compile on Windows.** This happens when the project and the pub cache are on different drives. `android/gradle.properties` sets `kotlin.incremental=false` to avoid it.
+- **Release build: "MyFit Tracker keeps stopping" at launch, or the form coach never finds a body.** The Android Gradle Plugin shrinks release builds with R8 in full mode, which doesn't keep constructors that older libraries create by reflection. WorkManager (pulled in by ML Kit) then fails with `Failed to create an instance of androidx.work.impl.WorkDatabase`, and ML Kit's component registrars fail so every frame errors with `Object.getClass()` on a null reference. `android/app/proguard-rules.pro` (picked up automatically by Flutter) keeps those constructors. Debug builds aren't shrunk, so always try a release build on a device before sharing it.
+- **Logcat shows ML Kit `Permission denied (missing INTERNET permission?)`.** Expected: the app has no internet permission, so ML Kit's optional remote config and usage reporting fail quietly. Body tracking itself runs on the phone.
 
 ## Database
 
-SQLite file `myfit_tracker.db`, schema version 3, foreign keys on. Tables:
+SQLite file `myfit_tracker.db`, schema version 4, foreign keys on. Tables:
 
 | Table | Purpose |
 |---|---|
