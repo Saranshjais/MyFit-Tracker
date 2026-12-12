@@ -278,4 +278,146 @@ class SetAnalysis {
     }
     return null;
   }
+
+  /// A saved breakdown (without the frame-by-frame series).
+  factory SetAnalysis.fromJson(Map<String, Object?> json) => _fromJson(json);
+}
+
+// -----------------------------------------------------------------------------
+// Saving: everything but the frame-by-frame series.
+
+Map<String, String> _phrase(Phrase p) => {'en': p.en, 'hi': p.hi};
+Phrase _readPhrase(Object? m) {
+  final map = (m as Map?) ?? const {};
+  return Phrase((map['en'] as String?) ?? '', (map['hi'] as String?) ?? '');
+}
+
+double? _double(Object? v) => (v as num?)?.toDouble();
+Duration? _ms(Object? v) => v == null ? null : Duration(microseconds: ((v as num) * 1000).round());
+num _toMs(Duration d) => d.inMicroseconds / 1000;
+
+T? _byName<T extends Enum>(List<T> values, Object? name) {
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  return null;
+}
+
+extension SetAnalysisJson on SetAnalysis {
+  Map<String, Object?> toJson() => {
+    'v': 1,
+    'exercise': exercise,
+    'kind': kind.name,
+    'view': view?.name,
+    'cmPerPixel': cmPerPixel,
+    'durationMs': _toMs(duration),
+    'score': score,
+    'reps': [
+      for (final r in reps)
+        {
+          'number': r.number,
+          'startMs': _toMs(r.start),
+          'endMs': _toMs(r.end),
+          'workAtMs': r.workAt == null ? null : _toMs(r.workAt!),
+          'score': r.score,
+          'phases': {for (final e in r.phaseTimes.entries) e.key.name: _toMs(e.value)},
+          'peakSpeed': r.peakSpeed,
+          'avgSpeedUp': r.avgSpeedUp,
+          'speedVsFirst': r.speedVsFirst,
+          'checks': [
+            for (final c in r.checks)
+              {
+                'id': c.id,
+                'status': c.status.name,
+                'value': c.value,
+                'reason': c.reason == null ? null : _phrase(c.reason!),
+              },
+          ],
+        },
+    ],
+    'checks': [
+      for (final c in checks)
+        {
+          'id': c.id,
+          'label': _phrase(c.label),
+          'cue': _phrase(c.cue),
+          'priority': c.priority,
+          'unit': c.unit?.name,
+          'atLeast': c.atLeast,
+          'atMost': c.atMost,
+        },
+    ],
+    'headline': {'en': headline.en, 'hi': headline.hi},
+    'notes': [for (final n in notes) _phrase(n)],
+    'phaseNames': {for (final e in phaseNames.entries) e.key.name: _phrase(e.value)},
+    'pointLabel': _phrase(pointLabel),
+    'eccentric': eccentric?.name,
+    'cadence': cadence,
+    'holdMs': holdTime == null ? null : _toMs(holdTime!),
+    'goodFormShare': goodFormShare,
+  };
+}
+
+SetAnalysis _fromJson(Map<String, Object?> m) {
+  List<Map> list(Object? v) => ((v as List?) ?? const []).cast<Map>();
+  return SetAnalysis(
+    exercise: (m['exercise'] as String?) ?? '',
+    kind: _byName(AnalysisKind.values, m['kind']) ?? AnalysisKind.reps,
+    view: _byName(CameraView.values, m['view']),
+    cmPerPixel: _double(m['cmPerPixel']),
+    duration: _ms(m['durationMs']) ?? Duration.zero,
+    score: (m['score'] as num?)?.toInt() ?? 0,
+    reps: [
+      for (final r in list(m['reps']))
+        RepResult(
+          number: (r['number'] as num).toInt(),
+          start: _ms(r['startMs']) ?? Duration.zero,
+          end: _ms(r['endMs']) ?? Duration.zero,
+          workAt: _ms(r['workAtMs']),
+          score: (r['score'] as num).toInt(),
+          phaseTimes: {
+            for (final e in ((r['phases'] as Map?) ?? const {}).entries)
+              if (_byName(MovePhase.values, e.key) case final phase?) phase: _ms(e.value)!,
+          },
+          peakSpeed: _double(r['peakSpeed']),
+          avgSpeedUp: _double(r['avgSpeedUp']),
+          speedVsFirst: _double(r['speedVsFirst']),
+          checks: [
+            for (final c in list(r['checks']))
+              CheckResult(
+                c['id'] as String,
+                _byName(CheckStatus.values, c['status']) ?? CheckStatus.notChecked,
+                value: _double(c['value']),
+                reason: c['reason'] == null ? null : _readPhrase(c['reason']),
+              ),
+          ],
+        ),
+    ],
+    checks: [
+      for (final c in list(m['checks']))
+        CheckInfo(
+          id: c['id'] as String,
+          label: _readPhrase(c['label']),
+          cue: _readPhrase(c['cue']),
+          priority: (c['priority'] as num?)?.toInt() ?? 4,
+          unit: _byName(DisplayUnit.values, c['unit']),
+          atLeast: _double(c['atLeast']),
+          atMost: _double(c['atMost']),
+        ),
+    ],
+    headline: () {
+      final h = (m['headline'] as Map?) ?? const {};
+      return Headline((h['en'] as String?) ?? '', (h['hi'] as String?) ?? '');
+    }(),
+    notes: [for (final n in list(m['notes'])) _readPhrase(n)],
+    phaseNames: {
+      for (final e in ((m['phaseNames'] as Map?) ?? const {}).entries)
+        if (_byName(MovePhase.values, e.key) case final phase?) phase: _readPhrase(e.value),
+    },
+    pointLabel: _readPhrase(m['pointLabel']),
+    eccentric: _byName(MovePhase.values, m['eccentric']),
+    cadence: _double(m['cadence']),
+    holdTime: _ms(m['holdMs']),
+    goodFormShare: _double(m['goodFormShare']),
+  );
 }

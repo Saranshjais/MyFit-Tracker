@@ -93,6 +93,12 @@ class BackupService {
     for (final t in AppDatabase.tables) {
       final rows = tables[t];
       if (rows == null) {
+        // Tables added after the backup was made are simply empty.
+        final addedIn = AppDatabase.tableAddedIn[t];
+        if (addedIn != null && sv is int && sv < addedIn) {
+          counts[t] = 0;
+          continue;
+        }
         errors.add('Missing table "$t".');
         continue;
       }
@@ -145,7 +151,7 @@ class BackupService {
         await AppDatabase.deleteAllRows(txn);
         for (final t in AppDatabase.tables) {
           final known = cols[t]!;
-          for (final row in (tables[t] as List).cast<Map>()) {
+          for (final row in ((tables[t] as List?) ?? const []).cast<Map>()) {
             final values = <String, Object?>{
               for (final e in row.entries)
                 if (known.contains(e.key)) e.key as String: e.value is bool ? ((e.value as bool) ? 1 : 0) : e.value,

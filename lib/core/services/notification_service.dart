@@ -66,11 +66,7 @@ class LocalNotificationService implements NotificationService {
     priority: Priority.high,
   );
 
-  static const _iosDetails = DarwinNotificationDetails(
-    presentAlert: true,
-    presentBadge: true,
-    presentSound: true,
-  );
+  static const _iosDetails = DarwinNotificationDetails(presentAlert: true, presentBadge: true, presentSound: true);
 
   AndroidFlutterLocalNotificationsPlugin? get _android =>
       _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();

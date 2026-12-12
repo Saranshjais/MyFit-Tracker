@@ -24,7 +24,7 @@ class AppDatabase {
   final Database db;
   final SeedData seed;
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
   static const fileName = 'myfit_tracker.db';
 
   /// Tables in foreign-key order: parents before children. Deletes run in
@@ -49,7 +49,12 @@ class AppDatabase {
     'body_weight_logs',
     'body_measurements',
     'reminder_settings',
+    'form_analyses',
   ];
+
+  /// Schema version that added a table, for tables newer than v1. Backups
+  /// made before then don't have it.
+  static const tableAddedIn = {'form_analyses': 5};
 
   static const defaultMealCategories = ['Breakfast', 'Lunch', 'Evening Snack', 'Dinner', 'Other Snacks'];
 
@@ -72,6 +77,7 @@ class AppDatabase {
           if (from < 2) await _addV2Schema(db);
           if (from < 3) await _addV3Schema(db);
           if (from < 4) await _addV4Schema(db);
+          if (from < 5) await _addV5Schema(db);
           if (from < 2) {
             await _seedAll(db, seed);
             await _convertV1Completions(db);
@@ -333,6 +339,8 @@ class AppDatabase {
       minute INTEGER NOT NULL CHECK (minute BETWEEN 0 AND 59),
       configuration TEXT
     )''',
+    _formAnalysesTable,
+    _formAnalysesIndex,
     'CREATE INDEX idx_exercises_muscle ON exercises(muscle)',
     'CREATE INDEX idx_planned_exercises_day ON planned_exercises(plan_day_id, sort_order)',
     'CREATE INDEX idx_sessions_date ON workout_sessions(date)',
@@ -490,6 +498,28 @@ class AppDatabase {
   static Future<void> _addV3Schema(Database db) async {
     await db.execute("ALTER TABLE exercises ADD COLUMN target_muscles TEXT NOT NULL DEFAULT ''");
     await db.execute("ALTER TABLE exercises ADD COLUMN assist_muscles TEXT NOT NULL DEFAULT ''");
+  }
+
+  /// Saved set breakdowns: the numbers only, never the video.
+  static const _formAnalysesTable = '''
+    CREATE TABLE IF NOT EXISTS form_analyses(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      view TEXT,
+      reps INTEGER NOT NULL,
+      score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+      duration_ms INTEGER NOT NULL,
+      summary_json TEXT NOT NULL
+    )''';
+  static const _formAnalysesIndex =
+      'CREATE INDEX IF NOT EXISTS idx_form_analyses_exercise ON form_analyses(exercise_id, created_at)';
+
+  /// v4 → v5 schema: set breakdowns.
+  static Future<void> _addV5Schema(Database db) async {
+    await db.execute(_formAnalysesTable);
+    await db.execute(_formAnalysesIndex);
   }
 
   static const _coachLanguageColumn =
