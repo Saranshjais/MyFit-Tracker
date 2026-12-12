@@ -1,15 +1,21 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../settings/app_settings.dart';
+import '../../workout/session_controller.dart';
 import '../analysis/set_analysis.dart';
 import '../engine/analysis_profile.dart';
 import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
+import '../device/coach_voice.dart';
+import '../device/screen_recorder.dart';
 import '../programs/form_programs.dart';
 import 'breakdown/breakdown_playback.dart';
 import 'breakdown/dashboard.dart';
@@ -17,15 +23,16 @@ import 'breakdown/height_graph.dart';
 import 'breakdown/overlay_painter.dart';
 import 'breakdown_models.dart';
 
+/// Whether the screen can be recorded into a video (Android). Replaced in
+/// tests.
+final screenRecordingSupportedProvider = Provider<bool>((ref) => !kIsWeb && Platform.isAndroid);
+
 /// A recorded set played back under its breakdown: score, phases, rep cards,
 /// the height graph, the one fix, live values, the current rep's checks and
 /// numbers, all following the video.
 class BreakdownScreen extends ConsumerStatefulWidget {
-  const BreakdownScreen({super.key, required this.view, this.actions = const []});
+  const BreakdownScreen({super.key, required this.view});
   final BreakdownView view;
-
-  /// Extra buttons for the app bar.
-  final List<Widget> actions;
 
   @override
   ConsumerState<BreakdownScreen> createState() => _BreakdownScreenState();
@@ -36,6 +43,10 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
   String? _videoError;
   double _speed = 1;
   late final FormProgram? _program = formProgramFor(widget.view.exercise);
+  CoachVoice? _voice;
+  bool _recordingVideo = false;
+  bool _logged = false;
+  VoidCallback? _endListener;
 
   SetAnalysis get _a => widget.view.analysis;
 
@@ -64,6 +75,10 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
 
   @override
   void dispose() {
+    if (_recordingVideo) ref.read(screenRecorderProvider).stop();
+    _voice?.stop();
+    final listener = _endListener;
+    if (listener != null) _playback?.position.removeListener(listener);
     _playback?.dispose();
     // A video recorded here (or the picker's copy) goes once the breakdown
     // closes; the numbers are already saved.
@@ -79,13 +94,116 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
 
   void _seek(Duration t) => _playback?.seek(t);
 
+  Future<void> _speak() async {
+    final language = ref.read(settingsProvider).coachLanguage;
+    final voice = _voice ??= ref.read(coachVoiceFactoryProvider)();
+    await voice.setLanguage(language);
+    final text = language == CoachLanguage.hindi
+        ? '100 में से ${_a.score}। ${_a.headline.hi}'
+        : '${_a.score} out of 100. ${_a.headline.en}';
+    await voice.say(text);
+  }
+
+  /// "Log 8 reps", "Log 0:32", or null when there is nothing to log.
+  String? get _logLabel {
+    if (widget.view.sessionExerciseId == null || _a.reps.isEmpty) return null;
+    return switch (_a.kind) {
+      AnalysisKind.reps => 'Log ${_a.reps.length} ${_a.reps.length == 1 ? 'rep' : 'reps'}',
+      AnalysisKind.hold => () {
+        final s = ((_a.holdTime ?? Duration.zero).inMilliseconds / 1000).round();
+        return 'Log ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+      }(),
+      AnalysisKind.cyclic => null,
+    };
+  }
+
+  Future<void> _log() async {
+    final id = widget.view.sessionExerciseId;
+    if (id == null) return;
+    final controller = ref.read(sessionControllerProvider.notifier);
+    final message = _a.kind == AnalysisKind.hold
+        ? await controller.logFromBreakdown(id, seconds: ((_a.holdTime ?? Duration.zero).inMilliseconds / 1000).round())
+        : await controller.logFromBreakdown(id, reps: _a.reps.length);
+    if (!mounted) return;
+    if (message != null) {
+      showSnack(context, message);
+      return;
+    }
+    setState(() => _logged = true);
+    showSnack(context, 'Logged in your workout. Add the weight there if it is missing.');
+  }
+
+  /// Records the screen while the breakdown plays through once, then opens
+  /// the video to save or share.
+  Future<void> _saveVideo() async {
+    final playback = _playback;
+    if (playback == null || _recordingVideo) return;
+    final recorder = ref.read(screenRecorderProvider);
+    await playback.pause();
+    await playback.seek(Duration.zero);
+    await playback.setSpeed(1);
+    final error = await recorder.start(withSound: false);
+    if (!mounted) return;
+    if (error != null) {
+      showSnack(context, error);
+      return;
+    }
+    setState(() {
+      _recordingVideo = true;
+      _speed = 1;
+    });
+    recorder.onStoppedElsewhere = (path) => _finishVideo(path, stopped: true);
+    var last = Duration.zero;
+    void listener() {
+      final pos = playback.position.value;
+      final looped = pos < last - const Duration(milliseconds: 500);
+      final atEnd = playback.duration > Duration.zero && pos >= playback.duration - const Duration(milliseconds: 100);
+      last = pos;
+      if (looped || atEnd) _finishVideo(null);
+    }
+
+    _endListener = listener;
+    playback.position.addListener(listener);
+    await playback.play();
+  }
+
+  Future<void> _finishVideo(String? path, {bool stopped = false}) async {
+    if (!_recordingVideo) return;
+    final listener = _endListener;
+    if (listener != null) _playback?.position.removeListener(listener);
+    _endListener = null;
+    final recorder = ref.read(screenRecorderProvider);
+    recorder.onStoppedElsewhere = null;
+    final file = stopped ? path : await recorder.stop();
+    if (!mounted) return;
+    setState(() => _recordingVideo = false);
+    if (file == null) {
+      showSnack(context, 'The video was not saved.');
+      return;
+    }
+    await context.push('/form-check/video', extra: (path: file, title: '${widget.view.exercise.name} breakdown'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(settingsProvider).coachLanguage;
     final p = context.palette;
     final playback = _playback;
     return Scaffold(
-      appBar: AppBar(title: const Text('Set breakdown'), actions: widget.actions),
+      appBar: AppBar(
+        title: const Text('Set breakdown'),
+        actions: _recordingVideo
+            ? const []
+            : [
+                if (playback != null && ref.watch(screenRecordingSupportedProvider))
+                  IconButton(tooltip: 'Save video', icon: const Icon(Icons.movie_outlined), onPressed: _saveVideo),
+                IconButton(
+                  tooltip: 'Details',
+                  icon: const Icon(Icons.table_rows_outlined),
+                  onPressed: () => context.push('/breakdown/report', extra: widget.view),
+                ),
+              ],
+      ),
       body: SafeArea(
         child: playback == null
             ? (_videoError != null || widget.view.videoPath == null || _a.series == null
@@ -97,6 +215,10 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
                       language: language,
                       onSeek: null,
                       notice: _videoError,
+                      onSpeak: _speak,
+                      logLabel: _logLabel,
+                      logged: _logged,
+                      onLog: _log,
                     )
                   : const Center(child: CircularProgressIndicator()))
             : ValueListenableBuilder<Duration>(
@@ -112,6 +234,10 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
                         program: _program,
                         language: language,
                         onSeek: _seek,
+                        onSpeak: _recordingVideo ? null : _speak,
+                        logLabel: _recordingVideo ? null : _logLabel,
+                        logged: _logged,
+                        onLog: _log,
                       ),
                     ),
                     Expanded(
@@ -128,20 +254,21 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
                               program: _program,
                               language: language,
                             ),
-                            Positioned(
-                              left: 8,
-                              right: 8,
-                              bottom: 6,
-                              child: _Controls(
-                                playback: playback,
-                                speed: _speed,
-                                onSpeed: (s) {
-                                  setState(() => _speed = s);
-                                  playback.setSpeed(s);
-                                },
-                                accent: p.accent,
+                            if (!_recordingVideo)
+                              Positioned(
+                                left: 8,
+                                right: 8,
+                                bottom: 6,
+                                child: _Controls(
+                                  playback: playback,
+                                  speed: _speed,
+                                  onSpeed: (s) {
+                                    setState(() => _speed = s);
+                                    playback.setSpeed(s);
+                                  },
+                                  accent: p.accent,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -178,6 +305,10 @@ class _Dashboard extends StatelessWidget {
     required this.language,
     required this.onSeek,
     this.notice,
+    this.onSpeak,
+    this.logLabel,
+    this.logged = false,
+    this.onLog,
   });
   final SetAnalysis analysis;
   final String exerciseName;
@@ -186,6 +317,10 @@ class _Dashboard extends StatelessWidget {
   final CoachLanguage language;
   final ValueChanged<Duration>? onSeek;
   final String? notice;
+  final VoidCallback? onSpeak;
+  final String? logLabel;
+  final bool logged;
+  final VoidCallback? onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -222,6 +357,16 @@ class _Dashboard extends StatelessWidget {
           PhaseTabs(names: a.phaseNames, current: m.phase, language: language),
         ],
         if (a.reps.isNotEmpty) ...[const SizedBox(height: 8), _RepStrip(analysis: a, current: m.rep, onSeek: onSeek)],
+        const SizedBox(height: 10),
+        HeadlineBanner(text: a.headline.of(language), clean: clean, onSpeak: onSpeak),
+        if (logLabel != null) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: logged ? null : onLog,
+            icon: Icon(logged ? Icons.check : Icons.playlist_add),
+            label: Text(logged ? 'Logged' : logLabel!),
+          ),
+        ],
         if (s != null && position != null && onSeek != null) ...[
           const SizedBox(height: 10),
           Text('${a.pointLabel.of(language)} height above the lowest point', style: t.labelMedium),
@@ -236,8 +381,6 @@ class _Dashboard extends StatelessWidget {
             text: p.text,
           ),
         ],
-        const SizedBox(height: 10),
-        HeadlineBanner(text: a.headline.of(language), clean: clean),
         if (notice != null) ...[
           const SizedBox(height: 8),
           Text(notice!, style: t.bodySmall?.copyWith(color: p.warning)),

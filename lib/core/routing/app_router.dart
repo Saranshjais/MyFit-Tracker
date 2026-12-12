@@ -10,6 +10,7 @@ import '../../features/exercises/exercise_picker_screen.dart';
 import '../../features/exercises/exercise.dart';
 import '../../features/form_coach/screens/analysing_screen.dart';
 import '../../features/form_coach/screens/breakdown_models.dart';
+import '../../features/form_coach/screens/breakdown_report_screen.dart';
 import '../../features/form_coach/screens/breakdown_screen.dart';
 import '../../features/form_coach/screens/coach_settings_screen.dart';
 import '../../features/form_coach/screens/form_coach_screen.dart';
@@ -77,6 +78,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/breakdown/record',
         builder: (_, s) => RecordSetScreen(exercise: s.extra! as Exercise),
+      ),
+      GoRoute(
+        path: '/breakdown/report',
+        builder: (_, s) => BreakdownReportScreen(view: s.extra! as BreakdownView),
+      ),
+      GoRoute(
+        path: '/breakdown/:id',
+        builder: (_, s) => BreakdownReportScreen(savedId: _intParam(s, 'id')),
       ),
       GoRoute(
         path: '/form-check/:id',

@@ -44,7 +44,7 @@ class HeightGraph extends StatelessWidget {
           onTapDown: (d) => onSeek(at(d.localPosition.dx)),
           onHorizontalDragUpdate: (d) => onSeek(at(d.localPosition.dx)),
           child: CustomPaint(
-            size: Size(box.maxWidth, 110),
+            size: Size(box.maxWidth, 92),
             painter: _HeightGraphPainter(
               analysis: analysis,
               position: position,

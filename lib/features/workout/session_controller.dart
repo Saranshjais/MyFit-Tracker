@@ -102,6 +102,45 @@ class SessionController extends AsyncNotifier<WorkoutSession?> {
     await _reload();
   }
 
+  /// Logs a set from a set breakdown: [reps] (or [seconds] for a hold) go
+  /// into the first unticked set that has none yet, keeping its weight, or
+  /// into a new set. Returns a message when it can't, or null when logged.
+  Future<String?> logFromBreakdown(int sessionExerciseId, {int? reps, int? seconds}) async {
+    // Work from the stored sets, not a possibly older copy.
+    if (_session == null) {
+      await future;
+    } else {
+      await _reload();
+    }
+    final s = _session;
+    SessionExercise? find(WorkoutSession? s) {
+      for (final e in s?.exercises ?? const <SessionExercise>[]) {
+        if (e.id == sessionExerciseId) return e;
+      }
+      return null;
+    }
+
+    var exercise = find(s);
+    if (exercise == null) return 'This exercise is no longer in the workout.';
+    bool open(SetLog x) => !x.isCompleted && (reps != null ? (x.reps ?? 0) == 0 : (x.durationSeconds ?? 0) == 0);
+    var target = exercise.sets.where(open).firstOrNull;
+    if (target == null) {
+      await addSet(sessionExerciseId);
+      exercise = find(_session);
+      if (exercise == null || exercise.sets.isEmpty) return 'The set could not be added.';
+      target = exercise.sets.last;
+    }
+    return updateSet(
+      target.id,
+      SetValues(
+        weightKg: target.weightKg,
+        reps: reps ?? target.reps,
+        durationSeconds: seconds ?? target.durationSeconds,
+        distanceMeters: target.distanceMeters,
+      ),
+    );
+  }
+
   Future<void> removeSet(int setId) async {
     // Drop it from the screen first: a swiped-away row must leave the widget
     // tree in the same frame.
