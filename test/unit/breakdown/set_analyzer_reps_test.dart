@@ -194,8 +194,15 @@ void main() {
     for (final r in a.reps) {
       expect(_status(r, 'lean_back'), CheckStatus.notChecked);
       expect(_status(r, 'elbows_pinned'), CheckStatus.notChecked);
-      expect(r.check('top')!.status, isNot(CheckStatus.notChecked));
+      // Checks without a view of their own follow the exercise's views: an
+      // elbow angle seen from the front would be wrong, not just rough.
+      expect(_status(r, 'top'), CheckStatus.notChecked);
+      expect(r.check('top')!.reason!.en, 'Needs a side-on video');
+      // So is the timing: the angle changes differently seen from the front.
+      expect(_status(r, 'lowering_time'), CheckStatus.notChecked);
     }
+    expect(a.headline.en, isNot(startsWith('Clean set')));
+    expect(a.headline.en, contains('side-on'));
   });
 
   test('no reps', () {

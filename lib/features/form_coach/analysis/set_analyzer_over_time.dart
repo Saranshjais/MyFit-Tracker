@@ -221,7 +221,7 @@ SetAnalysis _holdSet(String exercise, FormProgram program, AnalysisProfile profi
   final verdicts = <String, _FrameVerdicts>{};
   final lasting = <String, List<bool>>{};
   for (final c in checks) {
-    if (viewReason(c, f.view) != null) continue;
+    if (viewReason(c, f) != null) continue;
     final v = _verdicts(c, f, first, last, (_) => true);
     verdicts[c.id] = v;
     lasting[c.id] = _lastingFaults(v, f.times, first, last);
@@ -257,8 +257,8 @@ SetAnalysis _holdSet(String exercise, FormProgram program, AnalysisProfile profi
         score: (100 * share(from, to)).round(),
         checks: [
           for (final c in checks)
-            viewReason(c, f.view) != null
-                ? CheckResult(c.id, CheckStatus.notChecked, reason: viewReason(c, f.view))
+            viewReason(c, f) != null
+                ? CheckResult(c.id, CheckStatus.notChecked, reason: viewReason(c, f))
                 : _overTime(
                     c.id,
                     verdicts[c.id]!,
@@ -379,7 +379,7 @@ SetAnalysis _cyclicSet(String exercise, FormProgram program, AnalysisProfile pro
   final verdicts = <String, _FrameVerdicts>{};
   final lasting = <String, List<bool>>{};
   for (final c in frameChecks) {
-    if (viewReason(c, f.view) != null) continue;
+    if (viewReason(c, f) != null) continue;
     final v = _verdicts(c, f, first, last, (_) => true);
     verdicts[c.id] = v;
     lasting[c.id] = _lastingFaults(v, f.times, first, last);
@@ -388,7 +388,7 @@ SetAnalysis _cyclicSet(String exercise, FormProgram program, AnalysisProfile pro
   // Per-cycle checks, judged on each pedal stroke or rowing stroke.
   final perCycle = <String, List<(int work, CheckResult result)>>{};
   for (final c in checks) {
-    if (frameChecks.contains(c) || viewReason(c, f.view) != null) continue;
+    if (frameChecks.contains(c) || viewReason(c, f) != null) continue;
     for (final w in windows) {
       final out = runCheck(
         c,
@@ -421,7 +421,7 @@ SetAnalysis _cyclicSet(String exercise, FormProgram program, AnalysisProfile pro
     final results = <CheckResult>[];
     var score = 100;
     for (final c in checks) {
-      final reason = viewReason(c, f.view);
+      final reason = viewReason(c, f);
       CheckResult r;
       if (reason != null) {
         r = CheckResult(c.id, CheckStatus.notChecked, reason: reason);

@@ -76,6 +76,7 @@ class SetFrames {
     required this.start,
     required this.duration,
     required this.imageSize,
+    this.programViews,
   });
   final List<Duration> times;
   final List<PoseView?> poses;
@@ -88,6 +89,12 @@ class SetFrames {
   final PoseView start;
   final Duration duration;
   final Size imageSize;
+
+  /// Camera views the exercise is checked in (null for custom exercises).
+  final Set<CameraView>? programViews;
+
+  /// Filmed from a view the exercise isn't checked in.
+  bool get wrongView => programViews != null && !programViews!.contains(view);
 
   double? get cmPerPixel => scale.cmPerPixel;
 }
@@ -168,6 +175,7 @@ SetFrames? _prepare(PoseTrack track, double? heightCm, FormProgram? program) {
     start: poses.firstWhere((p) => p != null)!,
     duration: smooth.duration,
     imageSize: smooth.imageSize,
+    programViews: program?.views,
   );
 }
 
@@ -236,8 +244,24 @@ List<FormCheck> breakdownChecks(FormProgram program) => [
     if (!c.isTempo) c,
 ];
 
-Phrase? viewReason(FormCheck c, CameraView view) =>
-    c.runsIn(view) ? null : (c.views!.contains(CameraView.side) ? _needsSide : _needsFront);
+/// Why [c] can't run on this video, or null when it can. A check without
+/// views of its own only runs in the exercise's views: measured from another
+/// angle its number would be wrong, not just rough.
+Phrase? viewReason(FormCheck c, SetFrames f) {
+  final views = c.views ?? f.programViews;
+  if (views == null || views.contains(f.view)) return null;
+  return views.contains(CameraView.side) ? _needsSide : _needsFront;
+}
+
+Headline _formNotChecked(CameraView filmed) => filmed == CameraView.front
+    ? const Headline(
+        "Reps counted, but your form wasn't checked: film side-on for the full check.",
+        'रेप गिने गए, पर फ़ॉर्म नहीं जाँचा जा सका: पूरी जाँच के लिए साइड से रिकॉर्ड करें।',
+      )
+    : const Headline(
+        "Reps counted, but your form wasn't checked: film from the front for the full check.",
+        'रेप गिने गए, पर फ़ॉर्म नहीं जाँचा जा सका: पूरी जाँच के लिए सामने से रिकॉर्ड करें।',
+      );
 
 /// What the user sees about each check: its unit (from what was measured)
 /// and its target in that unit.
@@ -335,7 +359,7 @@ SetAnalysis _repsSet(
     final results = <CheckResult>[];
     var score = 100;
     for (final c in checks) {
-      final reason = viewReason(c, f.view);
+      final reason = viewReason(c, f);
       if (reason != null) {
         results.add(CheckResult(c.id, CheckStatus.notChecked, reason: reason));
         continue;
@@ -362,7 +386,17 @@ SetAnalysis _repsSet(
     };
     if (timed) {
       final ecc = w.phases[profile.eccentric]!;
-      if (ecc.$2 <= ecc.$1) {
+      if (f.wrongView) {
+        // The movement looks different from another angle, so its timing
+        // can't be trusted either.
+        results.add(
+          CheckResult(
+            loweringTimeId,
+            CheckStatus.notChecked,
+            reason: f.programViews!.contains(CameraView.side) ? _needsSide : _needsFront,
+          ),
+        );
+      } else if (ecc.$2 <= ecc.$1) {
         results.add(const CheckResult(loweringTimeId, CheckStatus.notChecked, reason: notSeenReason));
       } else {
         final seconds = w.phaseTime(profile.eccentric!, f.times).inMicroseconds / 1e6;
@@ -406,7 +440,7 @@ SetAnalysis _repsSet(
   final headline = reps.isEmpty
       ? noRepsHeadline
       : faultHeadline(reps: reps, checks: infos, slowerCue: profile.slowerCue, tempo: profile.tempo) ??
-            cleanHeadline(reps);
+            (f.wrongView ? _formNotChecked(f.view) : cleanHeadline(reps));
   final line = referenceLine(f, profile);
   return SetAnalysis(
     exercise: exercise,
