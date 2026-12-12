@@ -55,8 +55,7 @@ List<Map<Joint, Landmark>> sideSamples() => [
                 heelLift: heelLift,
               ),
   for (final hipDrop in <double>[-80.0, -40, 0, 40, 80])
-    for (final bend in <double>[0.0, 60])
-      plankBody(hipDrop: hipDrop, elbowBend: bend),
+    for (final bend in <double>[0.0, 60]) plankBody(hipDrop: hipDrop, elbowBend: bend),
 ];
 
 List<Map<Joint, Landmark>> frontSamples() {
@@ -67,7 +66,12 @@ List<Map<Joint, Landmark>> frontSamples() {
         for (final a in arms)
           for (final b in [arms.first, arms[2], arms[4]])
             for (final shrug in <double>[0.0, 30])
-              frontArms(frontBody(drop: drop, cave: cave), left: a, right: b, shrug: shrug),
+              frontArms(
+                frontBody(drop: drop, cave: cave),
+                left: a,
+                right: b,
+                shrug: shrug,
+              ),
   ];
 }
 
