@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
@@ -6,6 +8,15 @@ import 'common_checks.dart';
 
 /// Hands to one side of the hips (Russian twist), torso lengths × 100.
 double _twist(PoseView p) => 100 * (p.midWrist.dx - p.midHip.dx) / p.torsoLength;
+
+/// Hip drop below the shoulder–ankle line, both sides together (side plank,
+/// facing the phone).
+Measure? _sideLine(PoseView p) => measureIf(
+  p,
+  const [...hips, ...shoulders, Joint.leftAnkle, Joint.rightAnkle],
+  () => p.belowLineOf(p.midHip, p.midShoulder, p.midAnkle),
+  MeasureUnit.torso,
+);
 
 /// The side lower on screen when lying on one side facing the phone.
 SideJoints _lowerSide(PoseView p) =>
@@ -31,8 +42,16 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'elbows_under',
         cue: const Phrase('Put your elbows right under your shoulders', 'कोहनियाँ कंधों के ठीक नीचे रखें'),
+        label: const Phrase('Elbows under shoulders', 'कोहनियाँ कंधों के नीचे'),
         priority: Priority.detail,
         test: (p, _) => faultIf(p.across(p.near.elbow, p.near.shoulder) > 0.4, {p.near.elbow}),
+        measure: (p, _) => measureIf(
+          p,
+          [p.near.elbow, p.near.shoulder],
+          () => p.across(p.near.elbow, p.near.shoulder),
+          MeasureUnit.torso,
+        ),
+        target: const CheckTarget(atMost: 0.4),
       ),
     ],
   ),
@@ -51,22 +70,37 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'hip_sag',
         cue: const Phrase('Lift your hips up, keep a straight line', 'कूल्हे ऊपर उठाएँ, शरीर सीधा रखें'),
+        label: const Phrase('Hips in line', 'कूल्हे सीध में'),
         priority: Priority.safety,
         test: (p, _) => faultIf(p.belowLineOf(p.midHip, p.midShoulder, p.midAnkle) > 0.15, hips),
+        measure: (p, _) => _sideLine(p),
+        target: const CheckTarget(atMost: 0.15),
       ),
       FormCheck(
         id: 'hip_pike',
         cue: Cues.hipsHigh,
+        label: const Phrase('Hips not piked', 'कूल्हे ज़्यादा ऊपर नहीं'),
         test: (p, _) => faultIf(p.belowLineOf(p.midHip, p.midShoulder, p.midAnkle) < -0.3, hips),
+        measure: (p, _) {
+          final m = _sideLine(p);
+          return m == null ? null : Measure(-m.value, m.unit);
+        },
+        target: const CheckTarget(atMost: 0.3),
       ),
       FormCheck(
         id: 'elbow_under',
         cue: const Phrase('Put your elbow right under your shoulder', 'कोहनी को कंधे के ठीक नीचे रखें'),
+        label: const Phrase('Elbow under the shoulder', 'कोहनी कंधे के नीचे'),
         priority: Priority.detail,
         test: (p, _) {
           final s = _lowerSide(p);
           return faultIf(p.across(s.elbow, s.shoulder) > 0.35, {s.elbow});
         },
+        measure: (p, _) {
+          final s = _lowerSide(p);
+          return measureIf(p, [s.elbow, s.shoulder], () => p.across(s.elbow, s.shoulder), MeasureUnit.torso);
+        },
+        target: const CheckTarget(atMost: 0.35),
       ),
     ],
   ),
@@ -87,7 +121,7 @@ final coreCardioPrograms = <FormProgram>[
         ),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Shoulder blades off the floor', 'कंधे ज़मीन से ऊपर'),
         id: 'lift',
         cue: const Phrase('Lift your shoulder blades off the floor', 'कंधों को ज़मीन से थोड़ा ऊपर उठाएँ'),
         timing: CheckTiming.atPeak,
@@ -96,7 +130,7 @@ final coreCardioPrograms = <FormProgram>[
         joints: (p) => {p.near.shoulder},
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Partial curl only', 'बस आधा ऊपर'),
         id: 'not_situp',
         cue: const Phrase("Curl up only partway, this isn't a sit-up", 'बस आधा ऊपर उठें, यह सिट-अप नहीं है'),
         timing: CheckTiming.atPeak,
@@ -130,11 +164,14 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'swing',
         cue: const Phrase('Stop swinging, control the movement', 'झूलना बंद करें, कंट्रोल से करें'),
+        label: const Phrase('No swinging', 'झूलना नहीं'),
         timing: CheckTiming.perRep,
         test: (p, m) => faultIf(m.range('lean') > 30, {p.near.shoulder, p.near.hip}),
+        measure: (p, m) => m.stats.containsKey('lean') ? Measure(m.range('lean'), MeasureUnit.degrees) : null,
+        target: const CheckTarget(atMost: 30),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Knees up to hip height', 'घुटने कूल्हे की ऊँचाई तक'),
         id: 'height',
         cue: const Phrase('Raise your knees up to hip height', 'घुटनों को कूल्हे की ऊँचाई तक उठाएँ'),
         timing: CheckTiming.atPeak,
@@ -168,7 +205,9 @@ final coreCardioPrograms = <FormProgram>[
     metrics: const {'twist': _twist},
     checks: [
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Full twist to one side', 'एक तरफ़ पूरा घुमाव'),
+        unit: MeasureUnit.torso,
+        unitScale: 0.01,
         id: 'reach_one',
         cue: _twistFurther,
         timing: CheckTiming.atPeak,
@@ -177,7 +216,9 @@ final coreCardioPrograms = <FormProgram>[
         joints: (_) => wrists,
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Full twist to the other side', 'दूसरी तरफ़ पूरा घुमाव'),
+        unit: MeasureUnit.torso,
+        unitScale: 0.01,
         id: 'reach_other',
         cue: _twistFurther,
         timing: CheckTiming.atRest,
@@ -188,12 +229,19 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'even',
         cue: const Phrase('Twist equally to both sides', 'दोनों तरफ़ बराबर घुमाएँ'),
+        label: const Phrase('Even twist', 'बराबर घुमाव'),
         timing: CheckTiming.perRep,
         test: (p, m) {
           final s = m.stats['twist'];
           if (s == null) return null;
           return faultIf((s.max + s.min).abs() > 25, wrists);
         },
+        // How much further one side goes than the other.
+        measure: (p, m) {
+          final s = m.stats['twist'];
+          return s == null ? null : Measure((s.max + s.min).abs() / 100, MeasureUnit.torso);
+        },
+        target: const CheckTarget(atMost: 0.25),
       ),
     ],
   ),
@@ -214,8 +262,11 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'hips_still',
         cue: const Phrase('Keep your hips still, crunch with your abs', 'कूल्हे स्थिर रखें, पेट से मोड़ें'),
+        label: const Phrase('Hips still', 'कूल्हे स्थिर'),
         timing: CheckTiming.perRep,
         test: (p, m) => faultIf(m.range('hip_x') > 0.2, {p.near.hip}),
+        measure: (p, m) => m.stats.containsKey('hip_x') ? Measure(m.range('hip_x'), MeasureUnit.torso) : null,
+        target: const CheckTarget(atMost: 0.2),
       ),
       FormCheck(
         id: 'range',
@@ -223,9 +274,12 @@ final coreCardioPrograms = <FormProgram>[
           'Crunch further, bring your elbows towards your knees',
           'और मोड़ें, कोहनियाँ घुटनों की ओर लाएँ',
         ),
+        label: const Phrase('Deep crunch', 'पूरा मोड़'),
         timing: CheckTiming.perRep,
         priority: Priority.range,
         test: (p, m) => faultIf(m.range('lean') < 25, {p.near.shoulder}),
+        measure: (p, m) => m.stats.containsKey('lean') ? Measure(m.range('lean'), MeasureUnit.degrees) : null,
+        target: const CheckTarget(atLeast: 25),
       ),
       tempo(
         maxSpeed: 150,
@@ -288,7 +342,7 @@ final coreCardioPrograms = <FormProgram>[
     driver: Driver((p) => p.kneeAngle(), workIsLower: false, minRange: 30),
     checks: [
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Seat not too high', 'सीट ज़्यादा ऊँची नहीं'),
         id: 'seat_high',
         cue: const Phrase(
           'Seat looks too high, your knee nearly locks',
@@ -301,7 +355,7 @@ final coreCardioPrograms = <FormProgram>[
         priority: Priority.technique,
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Seat not too low', 'सीट ज़्यादा नीची नहीं'),
         id: 'seat_low',
         cue: const Phrase('Seat looks too low, raise it a little', 'सीट नीची लग रही है, थोड़ा ऊपर करें'),
         timing: CheckTiming.atPeak,
@@ -328,14 +382,26 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'layback',
         cue: const Phrase("Don't lean back too far at the finish", 'फ़िनिश पर ज़्यादा पीछे न झुकें'),
+        label: const Phrase('Small lean back at the finish', 'फ़िनिश पर थोड़ा पीछे'),
         timing: CheckTiming.perRep,
         test: (p, m) => faultIf((m.stats['lean']?.min ?? 0) < -35, {p.near.shoulder, p.near.hip}),
+        measure: (p, m) {
+          final lean = m.stats['lean'];
+          return lean == null ? null : Measure(-lean.min, MeasureUnit.degrees);
+        },
+        target: const CheckTarget(atMost: 35),
       ),
       FormCheck(
         id: 'overreach',
         cue: const Phrase("Don't reach too far forward at the catch", 'कैच पर ज़्यादा आगे न झुकें'),
+        label: const Phrase('Small reach at the catch', 'कैच पर थोड़ा आगे'),
         timing: CheckTiming.perRep,
         test: (p, m) => faultIf((m.stats['lean']?.max ?? 0) > 35, {p.near.shoulder, p.near.hip}),
+        measure: (p, m) {
+          final lean = m.stats['lean'];
+          return lean == null ? null : Measure(lean.max, MeasureUnit.degrees);
+        },
+        target: const CheckTarget(atMost: 35),
       ),
       FormCheck(
         id: 'legs_first',
@@ -343,6 +409,7 @@ final coreCardioPrograms = <FormProgram>[
           'Push with your legs first, then pull with your arms',
           'पहले पैरों से धक्का दें, फिर हाथों से खींचें',
         ),
+        label: const Phrase('Legs push first', 'पहले पैरों से धक्का'),
         timing: CheckTiming.whileMoving,
         test: (p, m) =>
             faultIf(m.direction == 1 && p.kneeAngle() < 120 && p.elbowAngle() < 150, {p.near.elbow, p.near.knee}),
@@ -350,9 +417,15 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'finish',
         cue: const Phrase('Finish the pull, handle to your lower ribs', 'हैंडल को निचली पसलियों तक खींचें'),
+        label: const Phrase('Handle to the ribs', 'हैंडल पसलियों तक'),
         timing: CheckTiming.perRep,
         priority: Priority.detail,
         test: (p, m) => faultIf((m.stats['elbow']?.min ?? 0) > 140, {p.near.elbow}),
+        measure: (p, m) {
+          final elbow = m.stats['elbow'];
+          return elbow == null ? null : Measure(elbow.min, MeasureUnit.degrees);
+        },
+        target: const CheckTarget(atMost: 140),
       ),
     ],
   ),
@@ -373,12 +446,29 @@ final coreCardioPrograms = <FormProgram>[
           'Keep your elbows close, turn the rope with your wrists',
           'कोहनियाँ पास रखें, रस्सी कलाई से घुमाएँ',
         ),
+        label: const Phrase('Elbows close', 'कोहनियाँ पास'),
         test: (p, _) => eachSide((s) => faultIf(p.across(s.elbow, s.shoulder) > 0.35, {s.elbow})),
+        measure: (p, _) => measureIf(
+          p,
+          const [...elbows, ...shoulders],
+          () =>
+              math.max(p.across(Joint.leftElbow, Joint.leftShoulder), p.across(Joint.rightElbow, Joint.rightShoulder)),
+          MeasureUnit.torso,
+        ),
+        target: const CheckTarget(atMost: 0.35),
       ),
       FormCheck(
         id: 'hands_low',
         cue: const Phrase('Keep your hands at hip height', 'हाथ कूल्हे की ऊँचाई पर रखें'),
+        label: const Phrase('Hands at hip height', 'हाथ कूल्हे की ऊँचाई पर'),
         test: (p, _) => eachSide((s) => faultIf(p.above(s.wrist, s.hip) > 0.5, {s.wrist})),
+        measure: (p, _) => measureIf(
+          p,
+          const [...wrists, ...hips],
+          () => math.max(p.above(Joint.leftWrist, Joint.leftHip), p.above(Joint.rightWrist, Joint.rightHip)),
+          MeasureUnit.torso,
+        ),
+        target: const CheckTarget(atMost: 0.5),
       ),
     ],
   ),
@@ -400,7 +490,7 @@ final coreCardioPrograms = <FormProgram>[
       ),
       backFlat(),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Hinge, not squat', 'झुकाव, स्क्वाट नहीं'),
         id: 'hinge',
         cue: const Phrase("Hinge at your hips, don't squat the swing", 'कूल्हों से झुकें, स्क्वाट न करें'),
         timing: CheckTiming.atPeak,
@@ -415,11 +505,19 @@ final coreCardioPrograms = <FormProgram>[
           'Let the bell float to chest height, drive with your hips',
           'केटलबेल को छाती तक ही आने दें, ताकत कूल्हों से लगाएँ',
         ),
+        label: const Phrase('Bell to chest height', 'केटलबेल छाती तक'),
         timing: CheckTiming.atRest,
         test: (p, _) => faultIf(p.above(p.near.wrist, p.near.shoulder) > 0.1, {p.near.wrist, p.near.shoulder}),
+        measure: (p, _) => measureIf(
+          p,
+          [p.near.wrist, p.near.shoulder],
+          () => p.above(p.near.wrist, p.near.shoulder),
+          MeasureUnit.torso,
+        ),
+        target: const CheckTarget(atMost: 0.1),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Hips snapped through', 'कूल्हे पूरे आगे'),
         id: 'hip_snap',
         cue: const Phrase('Snap your hips forward and stand tall', 'कूल्हे आगे धकेलें और सीधे खड़े हों'),
         timing: CheckTiming.atRest,
@@ -444,15 +542,28 @@ final coreCardioPrograms = <FormProgram>[
       FormCheck(
         id: 'plank_line',
         cue: const Phrase('Keep your body straight in the plank', 'प्लैंक में शरीर सीधा रखें'),
+        label: const Phrase('Straight plank', 'सीधा प्लैंक'),
         priority: Priority.safety,
         test: (p, _) {
           final s = p.near;
           final inPlank = p.fromLevel(s.shoulder, s.ankle) < 25;
           return faultIf(inPlank && p.belowLine(s.hip, s.shoulder, s.ankle) > 0.18, {s.hip});
         },
+        // Only judged while in the plank part of the burpee.
+        measure: (p, _) {
+          final s = p.near;
+          if (p.fromLevel(s.shoulder, s.ankle) >= 25) return null;
+          return measureIf(
+            p,
+            [s.hip, s.shoulder, s.ankle],
+            () => p.belowLine(s.hip, s.shoulder, s.ankle),
+            MeasureUnit.torso,
+          );
+        },
+        target: const CheckTarget(atMost: 0.18),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Standing tall at the top', 'ऊपर पूरा सीधा'),
         id: 'stand_tall',
         cue: const Phrase('Stand up fully at the top', 'ऊपर पूरा सीधा खड़े हों'),
         timing: CheckTiming.atRest,

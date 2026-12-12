@@ -34,7 +34,10 @@ FormProgram _squat(String name, {required double maxLean}) => FormProgram(
     heelsDown(),
     leanForward(maxLean: maxLean, timing: CheckTiming.atPeak),
     rangeCheck(
-      label: const Phrase('', ''),
+      label: const Phrase('Hips down to knee height', 'कूल्हे घुटनों की ऊँचाई तक'),
+      // Hip height above the knee, as a share of the shin.
+      unit: MeasureUnit.percent,
+      unitScale: 100,
       id: 'depth',
       cue: _goLower,
       timing: CheckTiming.atPeak,
@@ -43,7 +46,7 @@ FormProgram _squat(String name, {required double maxLean}) => FormProgram(
       joints: (p) => p.isFront ? {...hips, ...knees} : {p.near.hip, p.near.knee},
     ),
     rangeCheck(
-      label: const Phrase('', ''),
+      label: const Phrase('Standing tall at the top', 'ऊपर पूरा सीधा'),
       id: 'lockout',
       cue: Cues.standTallTop,
       timing: CheckTiming.atRest,
@@ -55,6 +58,10 @@ FormProgram _squat(String name, {required double maxLean}) => FormProgram(
     ),
   ],
 );
+
+/// Near knee angle when the leg is seen.
+Measure? _knee(PoseView p) =>
+    measureIf(p, [p.near.hip, p.near.knee, p.near.ankle], () => p.kneeAngle(), MeasureUnit.degrees);
 
 const _lungeDepth = Phrase(
   'Lower until both knees are bent to 90 degrees',
@@ -78,7 +85,7 @@ final legPrograms = <FormProgram>[
     driver: Driver((p) => p.kneeAngle(), workIsLower: true, minRange: 30),
     checks: [
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Knees soft at the top', 'ऊपर घुटने हल्के मुड़े'),
         id: 'locked_knees',
         cue: const Phrase("Don't lock your knees at the top", 'ऊपर घुटने लॉक न करें'),
         timing: CheckTiming.atRest,
@@ -90,15 +97,19 @@ final legPrograms = <FormProgram>[
       FormCheck(
         id: 'too_deep',
         cue: const Phrase("Don't go so deep that your hips lift", 'इतना नीचे न जाएँ कि कूल्हे उठ जाएँ'),
+        label: const Phrase('Hips stay down', 'कूल्हे नीचे टिके'),
         timing: CheckTiming.atPeak,
         priority: Priority.safety,
         test: (p, _) {
           if (!p.sees(p.near.shoulder)) return null;
           return faultIf(p.hipAngle() < 50, {p.near.hip});
         },
+        measure: (p, _) =>
+            measureIf(p, [p.near.shoulder, p.near.hip, p.near.knee], () => p.hipAngle(), MeasureUnit.degrees),
+        target: const CheckTarget(atLeast: 50),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Knees to 90 degrees', 'घुटने 90 डिग्री तक'),
         id: 'depth',
         cue: const Phrase('Lower the sled until your knees reach 90 degrees', 'घुटने 90 डिग्री तक मोड़ें'),
         timing: CheckTiming.atPeak,
@@ -125,17 +136,24 @@ final legPrograms = <FormProgram>[
           'Keep your knees only slightly bent, push your hips back',
           'घुटने बस हल्के मोड़ें, कूल्हे पीछे धकेलें',
         ),
+        label: const Phrase('Knees only slightly bent', 'घुटने बस हल्के मुड़े'),
         timing: CheckTiming.whileMoving,
         test: (p, _) => faultIf(p.kneeAngle() < 140, {p.near.knee}),
+        measure: (p, _) => _knee(p),
+        target: const CheckTarget(atLeast: 140),
       ),
       FormCheck(
         id: 'bar_close',
         cue: Cues.barClose,
+        label: const Phrase('Bar close to the legs', 'बार पैरों के पास'),
         timing: CheckTiming.whileMoving,
         test: (p, _) => faultIf(p.ahead(p.near.wrist, p.near.ankle) > 0.35, {p.near.wrist}),
+        measure: (p, _) =>
+            measureIf(p, [p.near.wrist, p.near.ankle], () => p.ahead(p.near.wrist, p.near.ankle), MeasureUnit.torso),
+        target: const CheckTarget(atMost: 0.35),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Deep enough hinge', 'काफ़ी झुकाव'),
         id: 'depth',
         cue: const Phrase('Hinge further, push your hips back more', 'और झुकें, कूल्हे और पीछे करें'),
         timing: CheckTiming.atPeak,
@@ -144,7 +162,7 @@ final legPrograms = <FormProgram>[
         joints: (p) => {p.near.hip},
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Standing tall at the top', 'ऊपर पूरा सीधा'),
         id: 'lockout',
         cue: Cues.standTallTop,
         timing: CheckTiming.atRest,
@@ -176,7 +194,7 @@ final legPrograms = <FormProgram>[
     checks: [
       leanForward(maxLean: 25, cue: const Phrase('Keep your chest up and torso upright', 'छाती ऊपर, धड़ सीधा रखें')),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Front knee to 90 degrees', 'आगे का घुटना 90 डिग्री तक'),
         id: 'depth',
         cue: _lungeDepth,
         timing: CheckTiming.atPeak,
@@ -197,7 +215,7 @@ final legPrograms = <FormProgram>[
     checks: [
       leanForward(maxLean: 45),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Front thigh parallel', 'आगे की जांघ समानांतर'),
         id: 'depth',
         cue: const Phrase(
           'Lower until your front thigh is parallel',
@@ -222,13 +240,16 @@ final legPrograms = <FormProgram>[
       FormCheck(
         id: 'stay_seated',
         cue: const Phrase('Sit back and keep your hips on the seat', 'पीछे टिककर बैठें, कूल्हे सीट पर रखें'),
+        label: const Phrase('Hips on the seat', 'कूल्हे सीट पर'),
         test: (p, _) {
           if (!p.sees(p.near.shoulder)) return null;
           return faultIf(p.torsoLean < -35, {p.near.hip});
         },
+        measure: (p, _) => measureIf(p, [p.near.shoulder, p.near.hip], () => -p.torsoLean, MeasureUnit.degrees),
+        target: const CheckTarget(atMost: 35),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Legs straight at the top', 'ऊपर पैर सीधे'),
         id: 'full_extension',
         cue: const Phrase('Straighten your legs fully at the top', 'ऊपर पैर पूरे सीधे करें'),
         timing: CheckTiming.atPeak,
@@ -251,13 +272,17 @@ final legPrograms = <FormProgram>[
       FormCheck(
         id: 'hips_down',
         cue: const Phrase('Keep your hips pressed into the pad', 'कूल्हे पैड पर दबाए रखें'),
+        label: const Phrase('Hips on the pad', 'कूल्हे पैड पर'),
         test: (p, _) {
           if (!p.sees(p.near.shoulder)) return null;
           return faultIf(p.hipAngle() < 140, {p.near.hip});
         },
+        measure: (p, _) =>
+            measureIf(p, [p.near.shoulder, p.near.hip, p.near.knee], () => p.hipAngle(), MeasureUnit.degrees),
+        target: const CheckTarget(atLeast: 140),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Heels close to the hips', 'एड़ियाँ कूल्हों के पास'),
         id: 'full_curl',
         cue: const Phrase('Curl your heels closer to your hips', 'एड़ियों को कूल्हों के और पास लाएँ'),
         timing: CheckTiming.atPeak,
@@ -286,10 +311,13 @@ final legPrograms = <FormProgram>[
       FormCheck(
         id: 'straight_knees',
         cue: const Phrase('Keep your knees straight', 'घुटने सीधे रखें'),
+        label: const Phrase('Knees straight', 'घुटने सीधे'),
         test: (p, _) => faultIf(p.kneeAngle() < 155, {p.near.knee}),
+        measure: (p, _) => _knee(p),
+        target: const CheckTarget(atLeast: 155),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('High on the toes', 'पंजों पर ऊपर'),
         id: 'height',
         cue: const Phrase('Rise higher onto your toes', 'पंजों पर और ऊपर उठें'),
         timing: CheckTiming.atPeak,
@@ -322,11 +350,19 @@ final legPrograms = <FormProgram>[
           'कमर को ज़्यादा न मोड़ें, शरीर सीधा होते ही रुकें',
         ),
         timing: CheckTiming.atPeak,
+        label: const Phrase('Back not arched', 'कमर ज़्यादा नहीं मुड़ी'),
         priority: Priority.safety,
         test: (p, _) => faultIf(p.belowLine(p.near.hip, p.near.shoulder, p.near.knee) < -0.15, {p.near.hip}),
+        measure: (p, _) => measureIf(
+          p,
+          [p.near.hip, p.near.shoulder, p.near.knee],
+          () => -p.belowLine(p.near.hip, p.near.shoulder, p.near.knee),
+          MeasureUnit.torso,
+        ),
+        target: const CheckTarget(atMost: 0.15),
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Hips fully up', 'कूल्हे पूरे ऊपर'),
         id: 'full_extension',
         cue: const Phrase('Push your hips all the way up and squeeze', 'कूल्हे पूरे ऊपर उठाएँ और टाइट करें'),
         timing: CheckTiming.atPeak,
@@ -335,7 +371,7 @@ final legPrograms = <FormProgram>[
         joints: (p) => {p.near.hip},
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Feet not too close', 'पैर ज़्यादा पास नहीं'),
         id: 'feet_far',
         cue: const Phrase('Move your feet a little further away', 'पैर थोड़ा आगे रखें'),
         timing: CheckTiming.atPeak,
@@ -345,7 +381,7 @@ final legPrograms = <FormProgram>[
         priority: Priority.detail,
       ),
       rangeCheck(
-        label: const Phrase('', ''),
+        label: const Phrase('Feet not too far', 'पैर ज़्यादा दूर नहीं'),
         id: 'feet_close',
         cue: const Phrase('Bring your feet a little closer', 'पैर थोड़ा पास रखें'),
         timing: CheckTiming.atPeak,
