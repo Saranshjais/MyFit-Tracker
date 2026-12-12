@@ -7,9 +7,14 @@ import '../../features/dashboard/home_screen.dart';
 import '../../features/exercises/exercise_detail_screen.dart';
 import '../../features/exercises/exercise_form_screen.dart';
 import '../../features/exercises/exercise_picker_screen.dart';
+import '../../features/exercises/exercise.dart';
+import '../../features/form_coach/screens/analysing_screen.dart';
+import '../../features/form_coach/screens/breakdown_models.dart';
+import '../../features/form_coach/screens/breakdown_screen.dart';
 import '../../features/form_coach/screens/coach_settings_screen.dart';
 import '../../features/form_coach/screens/form_coach_screen.dart';
 import '../../features/form_coach/screens/form_video_screen.dart';
+import '../../features/form_coach/screens/record_set_screen.dart';
 import '../../features/nutrition/quick_log/quick_log_screen.dart';
 import '../../features/nutrition/screens/add_food_screen.dart';
 import '../../features/nutrition/screens/diet_screen.dart';
@@ -60,6 +65,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           final video = s.extra as ({String path, String title});
           return FormVideoScreen(path: video.path, title: video.title);
         },
+      ),
+      GoRoute(
+        path: '/breakdown/new',
+        builder: (_, s) => AnalysingScreen(request: s.extra! as BreakdownRequest),
+      ),
+      GoRoute(
+        path: '/breakdown/view',
+        builder: (_, s) => BreakdownScreen(view: s.extra! as BreakdownView),
+      ),
+      GoRoute(
+        path: '/breakdown/record',
+        builder: (_, s) => RecordSetScreen(exercise: s.extra! as Exercise),
       ),
       GoRoute(
         path: '/form-check/:id',

@@ -15,6 +15,7 @@ import '../../../core/widgets/feedback.dart';
 import '../../exercises/exercise.dart';
 import '../../exercises/exercise_thumb.dart';
 import '../../form_coach/programs/form_programs.dart';
+import '../../form_coach/screens/analyse_setup_sheet.dart';
 import '../../settings/app_settings.dart';
 import '../models.dart';
 import '../rest_timer.dart';
@@ -451,6 +452,12 @@ class _CurrentExerciseHeader extends ConsumerWidget {
                   icon: Icon(Icons.videocam, color: p.accentText),
                   onPressed: () => context.push('/form-check/${current.exercise.id}'),
                 ),
+              IconButton(
+                tooltip: 'Analyse a set',
+                icon: Icon(Icons.insights, color: p.accentText),
+                onPressed: () =>
+                    showAnalyseSetup(context, ref, exercise: current.exercise, sessionExerciseId: current.id),
+              ),
               PopupMenuButton<String>(
                 tooltip: 'Exercise options',
                 onSelected: (a) => _menu(context, ref, a),

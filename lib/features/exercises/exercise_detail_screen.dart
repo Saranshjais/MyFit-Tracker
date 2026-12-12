@@ -11,6 +11,7 @@ import '../../core/widgets/cards.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/feedback.dart';
 import '../form_coach/programs/form_programs.dart';
+import '../form_coach/screens/analyse_setup_sheet.dart';
 import '../settings/app_settings.dart';
 import '../workout/screens/add_to_plan_sheet.dart';
 import '../workout/workout_calculations.dart';
@@ -87,6 +88,8 @@ class ExerciseDetailScreen extends ConsumerWidget {
               ),
               if (e.description.isNotEmpty) ...[const SizedBox(height: 14), Text(e.description, style: t.bodyMedium)],
               if (formProgramFor(e) != null) ...[const SizedBox(height: 14), FormCheckCard(exerciseId: e.id)],
+              const SizedBox(height: 10),
+              AnalyseSetCard(exercise: e),
               _MusclesSection(exercise: e),
               if (e.instructions.isNotEmpty) ...[
                 const SectionTitle('How to do it'),
