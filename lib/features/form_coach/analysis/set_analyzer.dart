@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Size;
 
 import '../engine/analysis_profile.dart';
 import '../engine/form_program.dart';
@@ -74,6 +75,7 @@ class SetFrames {
     required this.notes,
     required this.start,
     required this.duration,
+    required this.imageSize,
   });
   final List<Duration> times;
   final List<PoseView?> poses;
@@ -85,6 +87,7 @@ class SetFrames {
   /// The first pose of the set.
   final PoseView start;
   final Duration duration;
+  final Size imageSize;
 
   double? get cmPerPixel => scale.cmPerPixel;
 }
@@ -164,6 +167,7 @@ SetFrames? _prepare(PoseTrack track, double? heightCm, FormProgram? program) {
     notes: notes,
     start: poses.firstWhere((p) => p != null)!,
     duration: smooth.duration,
+    imageSize: smooth.imageSize,
   );
 }
 
@@ -415,6 +419,8 @@ SetAnalysis _repsSet(
     series: AnalysisSeries(
       times: f.times,
       poses: f.poses,
+      imageSize: f.imageSize,
+      pointAt: point.at,
       pointHeight: point.height,
       heightUnit: point.heightUnit,
       speed: point.speed,

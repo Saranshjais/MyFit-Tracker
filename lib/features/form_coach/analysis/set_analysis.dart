@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset, Size;
+
 import 'package:flutter/foundation.dart';
 
 import '../engine/analysis_profile.dart';
@@ -157,6 +159,8 @@ class AnalysisSeries {
   AnalysisSeries({
     required this.times,
     required this.poses,
+    required this.imageSize,
+    required this.pointAt,
     required this.pointHeight,
     required this.heightUnit,
     required this.speed,
@@ -172,6 +176,12 @@ class AnalysisSeries {
 
   /// Smoothed poses with the set's view and near side (null = nobody seen).
   final List<PoseView?> poses;
+
+  /// Upright video picture size; poses are in its pixels.
+  final Size imageSize;
+
+  /// Where the tracked point is in each frame (null when not seen).
+  final List<Offset?> pointAt;
 
   /// Height of the tracked point above its lowest point in the set.
   final List<double?> pointHeight;

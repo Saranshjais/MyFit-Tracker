@@ -6,10 +6,12 @@ import 'package:myfit_tracker/features/exercises/exercise_repository.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/form_analysis_repository.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/pose_track.dart';
 import 'package:myfit_tracker/features/form_coach/device/video_pose_tracker.dart';
+import 'package:myfit_tracker/features/form_coach/screens/breakdown/breakdown_playback.dart';
 import 'package:myfit_tracker/features/form_coach/screens/analyse_setup_sheet.dart';
 import 'package:myfit_tracker/features/profile/user_profile.dart';
 
 import '../helpers/app_harness.dart';
+import '../helpers/fake_playback.dart';
 import '../helpers/set_tracks.dart';
 
 /// Hands back a ready-made track after reporting some progress; can be
@@ -69,6 +71,7 @@ Future<AppDatabase> _start(
   seed: seed,
   overrides: [
     videoPickerProvider.overrideWithValue(FakePicker('/tmp/curls.mp4')),
+    breakdownPlaybackFactoryProvider.overrideWithValue((_) => FakePlayback(const Duration(seconds: 10))),
     videoPoseTrackerProvider.overrideWithValue(
       tracker ?? FakeTracker(curlTrack(reps: const [CurlRep(), CurlRep(), CurlRep()])),
     ),

@@ -184,6 +184,8 @@ SetAnalysis _overTimeResult(
     series: AnalysisSeries(
       times: f.times,
       poses: f.poses,
+      imageSize: f.imageSize,
+      pointAt: point.at,
       pointHeight: point.height,
       heightUnit: point.heightUnit,
       speed: point.speed,
