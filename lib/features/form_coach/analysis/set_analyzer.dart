@@ -7,11 +7,15 @@ import '../engine/pose.dart';
 import '../engine/pose_view.dart';
 import 'calibration.dart';
 import 'check_runner.dart';
+import 'custom_profile.dart';
 import 'headline.dart';
 import 'kinematics.dart';
 import 'pose_track.dart';
 import 'rep_segmenter.dart';
 import 'set_analysis.dart';
+
+part 'set_analyzer_custom.dart';
+part 'set_analyzer_over_time.dart';
 
 /// Breaks down a recorded set of [exercise]: finds the reps (or the hold, or
 /// the cadence), runs the exercise's checks on each with the measured value
@@ -40,12 +44,19 @@ SetAnalysis analyzeSet({
       pointLabel: profile?.point.label ?? const Phrase('Body', 'शरीर'),
     );
   }
-  if (program == null || profile == null) {
-    throw UnimplementedError('Custom exercises are analysed in a later step.');
-  }
+  if (program == null || profile == null) return _customSet(exercise, prep);
   return switch (profile.kind) {
-    AnalysisKind.reps => _repsSet(exercise, program, profile, prep),
-    AnalysisKind.hold || AnalysisKind.cyclic => throw UnimplementedError('${profile.kind} sets'),
+    AnalysisKind.reps => _repsSet(
+      exercise,
+      prep,
+      profile: profile,
+      driver: program.driver!,
+      needs: (p) => program.requiredJoints(prep.view, p.near),
+      checks: breakdownChecks(program),
+      metrics: program.metrics,
+    ),
+    AnalysisKind.hold => _holdSet(exercise, program, profile, prep),
+    AnalysisKind.cyclic => _cyclicSet(exercise, program, profile, prep),
   };
 }
 
@@ -248,9 +259,25 @@ List<CheckInfo> checkInfos(List<FormCheck> checks, Map<String, MeasureUnit> unit
 
 const _loweringLabel = Phrase('Lowering time', 'नीचे लाने का समय');
 
-SetAnalysis _repsSet(String exercise, FormProgram program, AnalysisProfile profile, SetFrames f) {
-  final driver = program.driver!;
-  final values = signalOf(f, driver.signal, (p) => program.requiredJoints(f.view, p.near));
+/// Checks a breakdown works out from the whole set rather than from form
+/// rules (custom exercises): their descriptions, and each rep's results.
+class _SetChecks {
+  _SetChecks(this.infos, this.forRep);
+  final List<CheckInfo> infos;
+  final List<CheckResult> Function(int k) forRep;
+}
+
+SetAnalysis _repsSet(
+  String exercise,
+  SetFrames f, {
+  required AnalysisProfile profile,
+  required Driver driver,
+  required Set<Joint> Function(PoseView p) needs,
+  required List<FormCheck> checks,
+  Map<String, double Function(PoseView p)> metrics = const {},
+  _SetChecks Function(List<RepWindow> windows)? setChecks,
+}) {
+  final values = signalOf(f, driver.signal, needs);
   final windows = segmentReps(
     values: values,
     times: f.times,
@@ -277,8 +304,8 @@ SetAnalysis _repsSet(String exercise, FormProgram program, AnalysisProfile profi
     }
   }
 
-  final checks = breakdownChecks(program);
   final units = <String, MeasureUnit>{};
+  final extra = setChecks?.call(windows);
   final timed = profile.eccentric != null && profile.tempo != null;
   final concentric = switch (profile.eccentric) {
     MovePhase.toWork => MovePhase.back,
@@ -297,7 +324,7 @@ SetAnalysis _repsSet(String exercise, FormProgram program, AnalysisProfile profi
       to: math.min(to, n),
       peak: w.work,
       rest: w.end,
-      motion: repMotion(f, program.metrics, from, math.min(to, n)),
+      motion: repMotion(f, metrics, from, math.min(to, n)),
       moving: (i) => phaseAt[i] == MovePhase.toWork || phaseAt[i] == MovePhase.back,
       direction: (i) => phaseAt[i] == MovePhase.toWork ? 1 : (phaseAt[i] == MovePhase.back ? -1 : 0),
     );
@@ -313,6 +340,14 @@ SetAnalysis _repsSet(String exercise, FormProgram program, AnalysisProfile profi
       if (out.unit != null) units.putIfAbsent(c.id, () => out.unit!);
       results.add(out.result);
       if (out.result.status == CheckStatus.failed) score -= penaltyFor(c.priority);
+    }
+    if (extra != null) {
+      for (final r in extra.forRep(k)) {
+        results.add(r);
+        if (r.status == CheckStatus.failed) {
+          score -= penaltyFor(extra.infos.firstWhere((i) => i.id == r.id).priority);
+        }
+      }
     }
     final phaseTimes = {for (final p in MovePhase.values) p: w.phaseTime(p, f.times)};
     if (timed) {
@@ -347,6 +382,7 @@ SetAnalysis _repsSet(String exercise, FormProgram program, AnalysisProfile profi
 
   final infos = [
     ...checkInfos(checks, units, f.scale),
+    ...?extra?.infos,
     if (timed)
       CheckInfo(
         id: loweringTimeId,

@@ -191,6 +191,7 @@ class AnalysisSeries {
   /// [referenceY] (hips at the start) or an upright one at [referenceX].
   final double? referenceY;
   final double? referenceX;
+
   /// Live values at a frame; see [liveAt].
   final List<LiveReading> Function(int frame) live;
 
