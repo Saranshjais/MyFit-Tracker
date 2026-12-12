@@ -4,6 +4,7 @@ import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
 import '../engine/pose_view.dart';
+import 'analysis_presets.dart';
 import 'common_checks.dart';
 
 /// Wrist height above the shoulder in torso lengths × 100.
@@ -27,6 +28,7 @@ const _curlDown = Phrase('Lower all the way down until your arms are straight', 
 
 FormProgram _curl(String name) => FormProgram(
   exercise: name,
+  analysis: curlPreset(),
   view: CameraView.side,
   needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
   setup: Setups.standSide,
@@ -62,6 +64,7 @@ FormProgram _curl(String name) => FormProgram(
 final shoulderArmPrograms = <FormProgram>[
   FormProgram(
     exercise: 'Shoulder Press',
+    analysis: pressPreset(),
     view: CameraView.front,
     otherViews: const {CameraView.side},
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist},
@@ -98,6 +101,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Overhead Press',
+    analysis: pressPreset(),
     view: CameraView.side,
     otherViews: const {CameraView.front},
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
@@ -168,6 +172,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Lateral Raise',
+    analysis: raisePreset(point: TrackedPoints.wrist, main: Lives.shoulder),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.standFront,
@@ -226,6 +231,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Front Raise',
+    analysis: raisePreset(point: TrackedPoints.wrist, main: Lives.shoulder),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.standSide,
@@ -267,6 +273,16 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Rear Delt Fly',
+    analysis: raisePreset(
+      point: TrackedPoints.wrist,
+      main: Lives.shoulder,
+      phases: phaseNames(
+        const Phrase('Start', 'शुरुआत'),
+        const Phrase('Raise', 'उठाना'),
+        const Phrase('Squeeze', 'दबाव'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee},
     setup: Setups.standSide,
@@ -305,6 +321,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Face Pull',
+    analysis: pullPreset(slowerCue: SlowerCues.controlReturn),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.machineSide,
@@ -346,6 +363,16 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Dumbbell Shrug',
+    analysis: raisePreset(
+      point: TrackedPoints.shoulder,
+      main: Lives.shoulderLift,
+      phases: phaseNames(
+        const Phrase('Start', 'शुरुआत'),
+        const Phrase('Shrug', 'कंधे उठाना'),
+        const Phrase('Hold', 'रुकना'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.front,
     needs: const {JointRole.ear, JointRole.shoulder, JointRole.elbow, JointRole.wrist},
     setup: const Phrase(
@@ -409,6 +436,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Preacher Curl',
+    analysis: curlPreset(),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist},
     setup: Setups.benchSide,
@@ -449,6 +477,17 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Triceps Pushdown',
+    analysis: raisePreset(
+      point: TrackedPoints.wrist,
+      main: Lives.elbow,
+      slowerCue: SlowerCues.returnSlower,
+      phases: phaseNames(
+        const Phrase('Top', 'ऊपर'),
+        const Phrase('Push down', 'नीचे दबाना'),
+        const Phrase('Lockout', 'सीधे'),
+        const Phrase('Return', 'वापस'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.machineSide,
@@ -474,6 +513,16 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Overhead Triceps Extension',
+    analysis: raisePreset(
+      point: TrackedPoints.wrist,
+      main: Lives.elbow,
+      phases: phaseNames(
+        const Phrase('Stretch', 'खिंचाव'),
+        const Phrase('Extend', 'सीधा करना'),
+        const Phrase('Lockout', 'सीधे'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.standSide,
@@ -518,6 +567,15 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Skull Crusher',
+    analysis: pressDownPreset(
+      point: TrackedPoints.wrist,
+      phases: phaseNames(
+        const Phrase('Lockout', 'ऊपर सीधे'),
+        const Phrase('Lower', 'नीचे लाना'),
+        const Phrase('Bottom', 'नीचे'),
+        const Phrase('Extend', 'सीधा करना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist},
     setup: Setups.benchSide,
@@ -567,6 +625,7 @@ final shoulderArmPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Bench Dips',
+    analysis: pressDownPreset(point: TrackedPoints.shoulder),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.benchSide,

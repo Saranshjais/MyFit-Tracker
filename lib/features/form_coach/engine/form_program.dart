@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'analysis_profile.dart';
 import 'measure.dart';
 import 'phrases.dart';
 import 'pose.dart';
@@ -152,7 +153,11 @@ class FormProgram {
     this.limited,
     this.isHold = false,
     this.viewCue,
+    this.analysis,
   });
+
+  /// How a recorded set is broken down (set breakdowns only).
+  final AnalysisProfile? analysis;
 
   /// Name of the bundled exercise this program belongs to.
   final String exercise;

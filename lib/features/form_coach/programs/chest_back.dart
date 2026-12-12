@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import '../engine/analysis_profile.dart';
 import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
 import '../engine/pose_view.dart';
+import 'analysis_presets.dart';
 import 'common_checks.dart';
 
 const _pressLimited = Phrase(
@@ -14,6 +16,7 @@ const _pressLimited = Phrase(
 /// Bench-style presses, filmed side-on.
 FormProgram _benchPress(String name, {required bool hipsOnBench, required Phrase depthCue}) => FormProgram(
   exercise: name,
+  analysis: pressDownPreset(point: TrackedPoints.wrist),
   view: CameraView.side,
   needs: {JointRole.shoulder, JointRole.elbow, JointRole.wrist, if (hipsOnBench) JointRole.hip},
   setup: Setups.benchSide,
@@ -117,6 +120,16 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Chest Fly',
+    analysis: pressDownPreset(
+      point: TrackedPoints.wrist,
+      main: Lives.handsApart,
+      phases: phaseNames(
+        const Phrase('Top', 'ऊपर'),
+        const Phrase('Open', 'खोलना'),
+        const Phrase('Stretch', 'खिंचाव'),
+        const Phrase('Squeeze', 'दबाना'),
+      ),
+    ),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist},
     setup: const Phrase(
@@ -152,6 +165,17 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Cable Crossover',
+    analysis: raisePreset(
+      point: TrackedPoints.wrist,
+      main: Lives.handsApart,
+      slowerCue: SlowerCues.returnSlower,
+      phases: phaseNames(
+        const Phrase('Open', 'खुले'),
+        const Phrase('Bring together', 'पास लाना'),
+        const Phrase('Squeeze', 'दबाव'),
+        const Phrase('Return', 'वापस'),
+      ),
+    ),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.standFront,
@@ -165,6 +189,17 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Pec Deck',
+    analysis: raisePreset(
+      point: TrackedPoints.wrist,
+      main: Lives.handsApart,
+      slowerCue: SlowerCues.returnSlower,
+      phases: phaseNames(
+        const Phrase('Open', 'खुले'),
+        const Phrase('Bring together', 'पास लाना'),
+        const Phrase('Squeeze', 'दबाव'),
+        const Phrase('Return', 'वापस'),
+      ),
+    ),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist},
     setup: Setups.machineFront,
@@ -199,6 +234,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Push-up',
+    analysis: pressDownPreset(point: TrackedPoints.shoulder),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.floorSide,
@@ -244,6 +280,7 @@ final chestBackPrograms = <FormProgram>[
   // --- Back -----------------------------------------------------------------
   FormProgram(
     exercise: 'Lat Pulldown',
+    analysis: pullPreset(slowerCue: SlowerCues.controlReturn),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.machineSide,
@@ -284,6 +321,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Seated Cable Row',
+    analysis: pullPreset(slowerCue: SlowerCues.controlReturn),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.machineSide,
@@ -318,6 +356,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Barbell Row',
+    analysis: pullPreset(),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standSide,
@@ -353,6 +392,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'One-Arm Dumbbell Row',
+    analysis: pullPreset(point: TrackedPoints.workingWrist, main: Lives.workingElbow),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: Setups.benchSide,
@@ -404,6 +444,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Pull-up',
+    analysis: pullPreset(point: TrackedPoints.shoulder),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip},
     setup: const Phrase(
@@ -464,6 +505,7 @@ final chestBackPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Deadlift',
+    analysis: hingePreset(tempo: const TempoTarget(1, 3)),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standSide,

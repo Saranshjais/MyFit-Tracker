@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import '../engine/analysis_profile.dart';
 import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
 import '../engine/pose_view.dart';
+import 'analysis_presets.dart';
 import 'common_checks.dart';
 
 /// Hands to one side of the hips (Russian twist), torso lengths × 100.
@@ -30,6 +32,7 @@ const _postureOnly = Phrase(
 final coreCardioPrograms = <FormProgram>[
   FormProgram(
     exercise: 'Plank',
+    analysis: holdPreset(),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.floorSide,
@@ -58,6 +61,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Side Plank',
+    analysis: holdPreset(),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: const Phrase(
@@ -107,6 +111,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Crunch',
+    analysis: crunchPreset(main: Lives.torsoLift),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
     setup: Setups.floorSide,
@@ -150,6 +155,18 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Hanging Leg Raise',
+    analysis: crunchPreset(
+      point: TrackedPoints.knee,
+      main: Lives.hip,
+      tempo: const TempoTarget(1.5, 3),
+      slowerCue: SlowerCues.lower,
+      phases: phaseNames(
+        const Phrase('Hang', 'लटकना'),
+        const Phrase('Raise', 'उठाना'),
+        const Phrase('Hold', 'रुकना'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
     setup: const Phrase(
@@ -190,6 +207,17 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Russian Twist',
+    analysis: crunchPreset(
+      point: TrackedPoints.wrist,
+      main: Lives.handsToSide,
+      timed: false,
+      phases: phaseNames(
+        const Phrase('One side', 'एक तरफ़'),
+        const Phrase('Twist', 'घुमाना'),
+        const Phrase('Other side', 'दूसरी तरफ़'),
+        const Phrase('Twist back', 'वापस घुमाना'),
+      ),
+    ),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee},
     setup: const Phrase(
@@ -248,6 +276,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Cable Crunch',
+    analysis: crunchPreset(main: Lives.torsoLean),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee},
     setup: Setups.machineSide,
@@ -293,6 +322,7 @@ final coreCardioPrograms = <FormProgram>[
   // --- Cardio ---------------------------------------------------------------
   FormProgram(
     exercise: 'Treadmill Run',
+    analysis: cyclicPreset(point: TrackedPoints.ankle, main: Lives.stride, cycle: stepCycle, countPivots: true),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: const Phrase(
@@ -312,6 +342,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Brisk Walk',
+    analysis: cyclicPreset(point: TrackedPoints.ankle, main: Lives.stride, cycle: stepCycle, countPivots: true),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: const Phrase(
@@ -328,6 +359,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Cycling',
+    analysis: cyclicPreset(point: TrackedPoints.knee, main: Lives.knee),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: const Phrase(
@@ -370,6 +402,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Rowing Machine',
+    analysis: cyclicPreset(point: TrackedPoints.hip, main: Lives.knee),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.machineSide,
@@ -432,6 +465,7 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Jump Rope',
+    analysis: cyclicPreset(point: TrackedPoints.hip, main: Lives.jump, cycle: jumpCycle),
     view: CameraView.front,
     needs: const {JointRole.shoulder, JointRole.elbow, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standFront,
@@ -476,6 +510,16 @@ final coreCardioPrograms = <FormProgram>[
   // --- Full body ------------------------------------------------------------
   FormProgram(
     exercise: 'Kettlebell Swing',
+    analysis: ballisticPreset(
+      point: TrackedPoints.wrist,
+      main: Lives.hip,
+      phases: phaseNames(
+        const Phrase('Top', 'ऊपर'),
+        const Phrase('Swing back', 'पीछे झुलाना'),
+        const Phrase('Bottom', 'नीचे'),
+        const Phrase('Drive', 'आगे धकेलना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standSide,
@@ -530,6 +574,16 @@ final coreCardioPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Burpee',
+    analysis: ballisticPreset(
+      point: TrackedPoints.hip,
+      main: Lives.bodyAngle,
+      phases: phaseNames(
+        const Phrase('Stand', 'खड़े'),
+        const Phrase('Drop', 'नीचे जाना'),
+        const Phrase('Plank', 'प्लैंक'),
+        const Phrase('Jump up', 'ऊपर कूदना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.floorSide,

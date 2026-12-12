@@ -4,6 +4,7 @@ import '../engine/form_program.dart';
 import '../engine/phrases.dart';
 import '../engine/pose.dart';
 import '../engine/pose_view.dart';
+import 'analysis_presets.dart';
 import 'common_checks.dart';
 
 /// Squat depth: hip height above the knee, in shin lengths. About 1 standing,
@@ -19,6 +20,7 @@ const _niceDepth = Phrase('Nice depth', 'बढ़िया गहराई');
 
 FormProgram _squat(String name, {required double maxLean}) => FormProgram(
   exercise: name,
+  analysis: squatPreset(),
   view: CameraView.side,
   otherViews: const {CameraView.front},
   needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
@@ -74,6 +76,7 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Leg Press',
+    analysis: squatPreset(point: TrackedPoints.ankle),
     view: CameraView.side,
     needs: const {JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.machineSide,
@@ -123,6 +126,7 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Romanian Deadlift',
+    analysis: hingePreset(),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.wrist, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standSide,
@@ -176,6 +180,7 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Walking Lunge',
+    analysis: squatPreset(main: Lives.frontKnee),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: const Phrase(
@@ -207,6 +212,7 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Bulgarian Split Squat',
+    analysis: squatPreset(main: Lives.standingKnee),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.standSide,
@@ -231,6 +237,16 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Leg Extension',
+    analysis: raisePreset(
+      point: TrackedPoints.ankle,
+      main: Lives.knee,
+      phases: phaseNames(
+        const Phrase('Bottom', 'नीचे'),
+        const Phrase('Extend', 'सीधा करना'),
+        const Phrase('Hold', 'रुकना'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.machineSide,
@@ -263,6 +279,7 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Lying Leg Curl',
+    analysis: curlPreset(point: TrackedPoints.ankle, main: Lives.knee),
     view: CameraView.side,
     needs: const {JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.machineSide,
@@ -296,6 +313,16 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Standing Calf Raise',
+    analysis: raisePreset(
+      point: TrackedPoints.heel,
+      main: Lives.heelLift,
+      phases: phaseNames(
+        const Phrase('Bottom', 'नीचे'),
+        const Phrase('Rise', 'उठना'),
+        const Phrase('Hold', 'रुकना'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.hip, JointRole.knee, JointRole.ankle, JointRole.heel, JointRole.toe},
     setup: const Phrase(
@@ -336,6 +363,16 @@ final legPrograms = <FormProgram>[
 
   FormProgram(
     exercise: 'Hip Thrust',
+    analysis: raisePreset(
+      point: TrackedPoints.hip,
+      main: Lives.hip,
+      phases: phaseNames(
+        const Phrase('Bottom', 'नीचे'),
+        const Phrase('Drive up', 'ऊपर उठाना'),
+        const Phrase('Squeeze', 'दबाव'),
+        const Phrase('Lower', 'नीचे लाना'),
+      ),
+    ),
     view: CameraView.side,
     needs: const {JointRole.shoulder, JointRole.hip, JointRole.knee, JointRole.ankle},
     setup: Setups.benchSide,
