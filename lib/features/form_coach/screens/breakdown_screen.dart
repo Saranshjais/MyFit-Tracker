@@ -44,6 +44,8 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
   double _speed = 1;
   late final FormProgram? _program = formProgramFor(widget.view.exercise);
   CoachVoice? _voice;
+  // Kept here: dispose can't use ref, and must still stop a recording.
+  late final ScreenRecorder _recorder = ref.read(screenRecorderProvider);
   bool _recordingVideo = false;
   bool _logged = false;
   VoidCallback? _endListener;
@@ -53,6 +55,7 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
   @override
   void initState() {
     super.initState();
+    _recorder; // Read while ref is usable.
     final path = widget.view.videoPath;
     if (path != null && _a.series != null) _open(path);
   }
@@ -75,7 +78,10 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
 
   @override
   void dispose() {
-    if (_recordingVideo) ref.read(screenRecorderProvider).stop();
+    if (_recordingVideo) {
+      _recorder.onStoppedElsewhere = null;
+      _recorder.stop();
+    }
     _voice?.stop();
     final listener = _endListener;
     if (listener != null) _playback?.position.removeListener(listener);
@@ -83,12 +89,7 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
     // A video recorded here (or the picker's copy) goes once the breakdown
     // closes; the numbers are already saved.
     final path = widget.view.videoPath;
-    if (path != null && isAppCacheVideo(path)) {
-      try {
-        final f = File(path);
-        if (f.existsSync()) f.deleteSync();
-      } catch (_) {}
-    }
+    if (path != null && widget.view.deleteVideoWhenDone) deleteVideoFile(path);
     super.dispose();
   }
 
@@ -140,12 +141,16 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
   Future<void> _saveVideo() async {
     final playback = _playback;
     if (playback == null || _recordingVideo) return;
-    final recorder = ref.read(screenRecorderProvider);
+    final recorder = _recorder;
     await playback.pause();
     await playback.seek(Duration.zero);
     await playback.setSpeed(1);
     final error = await recorder.start(withSound: false);
-    if (!mounted) return;
+    if (!mounted) {
+      // Left the screen while Android was asking: don't keep recording.
+      if (error == null) await recorder.stop();
+      return;
+    }
     if (error != null) {
       showSnack(context, error);
       return;
@@ -174,7 +179,7 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
     final listener = _endListener;
     if (listener != null) _playback?.position.removeListener(listener);
     _endListener = null;
-    final recorder = ref.read(screenRecorderProvider);
+    final recorder = _recorder;
     recorder.onStoppedElsewhere = null;
     final file = stopped ? path : await recorder.stop();
     if (!mounted) return;

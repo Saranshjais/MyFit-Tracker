@@ -212,7 +212,13 @@ class _RecordSetScreenState extends ConsumerState<RecordSetScreen> {
       final path = await _camera.stopRecording();
       if (mounted) Navigator.of(context).pop(path);
     } on SetCameraException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      // Back to ready, so Close and the back button work again.
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _stage = _Stage.ready;
+        });
+      }
     }
   }
 

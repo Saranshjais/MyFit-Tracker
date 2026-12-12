@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +39,10 @@ class FakeRecorder implements ScreenRecorder {
     return '/not-on-disk/breakdown.mp4';
   }
 
+  void Function(String? path)? stoppedElsewhere;
+
   @override
-  set onStoppedElsewhere(void Function(String? path)? callback) {}
+  set onStoppedElsewhere(void Function(String? path)? callback) => stoppedElsewhere = callback;
 
   @override
   Future<void> keepScreenOn(bool on) async {}
@@ -112,6 +116,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(recorder.stops, 1);
     expect(find.byType(FormVideoScreen), findsOneWidget);
+  });
+
+  testWidgets('leaving while recording stops the recorder', (tester) async {
+    playback = FakePlayback(analysis.duration);
+    final db = await _start(tester);
+    final curl = await _exercise(tester, db, 'Barbell Curl');
+    await _push(
+      tester,
+      '/breakdown/view',
+      extra: BreakdownView(exercise: curl, analysis: analysis, videoPath: '/tmp/set.mp4'),
+    );
+    await tester.tap(find.byTooltip('Save video'));
+    await tester.pumpAndSettle();
+    expect(recorder.starts, 1);
+    GoRouter.of(tester.element(find.byType(BreakdownScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(recorder.stops, 1);
+    expect(recorder.stoppedElsewhere, isNull, reason: 'the callback is cleared');
+  });
+
+  testWidgets('a video the app made is deleted when the breakdown closes', (tester) async {
+    playback = FakePlayback(analysis.duration);
+    final db = await _start(tester);
+    final curl = await _exercise(tester, db, 'Barbell Curl');
+    final files = await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('myfit_video_');
+      final own = await File('${dir.path}/recorded.mp4').writeAsString('x');
+      final gallery = await File('${dir.path}/gallery.mp4').writeAsString('x');
+      return (own: own, gallery: gallery);
+    });
+    for (final (file, delete) in [(files!.own, true), (files.gallery, false)]) {
+      await _push(
+        tester,
+        '/breakdown/view',
+        extra: BreakdownView(exercise: curl, analysis: analysis, videoPath: file.path, deleteVideoWhenDone: delete),
+      );
+      GoRouter.of(tester.element(find.byType(BreakdownScreen))).pop();
+      await tester.pumpAndSettle();
+    }
+    expect(await tester.runAsync(files.own.exists), isFalse);
+    expect(await tester.runAsync(files.gallery.exists), isTrue);
   });
 
   testWidgets('Save video is hidden without screen recording', (tester) async {

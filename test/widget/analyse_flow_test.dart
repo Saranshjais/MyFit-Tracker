@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myfit_tracker/core/database/app_database.dart';
+import 'package:myfit_tracker/core/providers/core_providers.dart';
 import 'package:myfit_tracker/features/exercises/exercise_repository.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/form_analysis_repository.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/pose_track.dart';
+import 'package:myfit_tracker/features/form_coach/analysis/set_analysis.dart';
 import 'package:myfit_tracker/features/form_coach/device/video_pose_tracker.dart';
 import 'package:myfit_tracker/features/form_coach/screens/breakdown/breakdown_playback.dart';
 import 'package:myfit_tracker/features/form_coach/screens/analyse_setup_sheet.dart';
@@ -43,6 +47,12 @@ class FakeTracker extends VideoPoseTracker {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     return result;
   }
+}
+
+class FailingRepository extends FormAnalysisRepository {
+  FailingRepository(super.db);
+  @override
+  Future<int> save(int exerciseId, SetAnalysis a, {DateTime? at}) async => throw Exception('disk full');
 }
 
 class FakePicker implements VideoPicker {
@@ -147,8 +157,42 @@ void main() {
     expect(saved, hasLength(1));
   });
 
-  testWidgets('cancelling returns to the exercise', (tester) async {
-    final db = await _start(tester, tracker: FakeTracker(curlTrack(reps: const [CurlRep()]), waitForCancel: true));
+  testWidgets('a breakdown that cannot be saved is still shown', (tester) async {
+    final db = await pumpApp(
+      tester,
+      profile: const UserProfile(name: 'Saransh', heightCm: 175),
+      overrides: [
+        videoPickerProvider.overrideWithValue(FakePicker('/tmp/curls.mp4')),
+        breakdownPlaybackFactoryProvider.overrideWithValue((_) => FakePlayback(const Duration(seconds: 10))),
+        videoPoseTrackerProvider.overrideWithValue(FakeTracker(curlTrack(reps: const [CurlRep(), CurlRep()]))),
+        formAnalysisRepositoryProvider.overrideWith((ref) => FailingRepository(ref.watch(databaseProvider))),
+      ],
+    );
+    await _openSetup(tester, db, 'Barbell Curl');
+    await tester.tap(find.text('Pick a video'));
+    await tester.pump();
+    await _finish(tester);
+    expect(find.text('BARBELL CURL'), findsOneWidget);
+    expect(find.textContaining('could not be saved'), findsOneWidget);
+  });
+
+  testWidgets('cancelling returns to the exercise and deletes the picker copy', (tester) async {
+    final copy = await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('myfit_');
+      await Directory('${dir.path}/cache/file_picker/1').create(recursive: true);
+      return File('${dir.path}/cache/file_picker/1/curls.mp4').writeAsString('x');
+    });
+    final db = await pumpApp(
+      tester,
+      profile: const UserProfile(name: 'Saransh', heightCm: 175),
+      overrides: [
+        videoPickerProvider.overrideWithValue(FakePicker(copy!.path)),
+        breakdownPlaybackFactoryProvider.overrideWithValue((_) => FakePlayback(const Duration(seconds: 10))),
+        videoPoseTrackerProvider.overrideWithValue(
+          FakeTracker(curlTrack(reps: const [CurlRep()]), waitForCancel: true),
+        ),
+      ],
+    );
     await _openSetup(tester, db, 'Barbell Curl');
     await tester.tap(find.text('Pick a video'));
     await tester.pump();
@@ -157,6 +201,7 @@ void main() {
     await _finish(tester);
     expect(find.textContaining('Tracking 33 points'), findsNothing);
     expect(find.text('Analyse a set'), findsOneWidget);
+    expect(await tester.runAsync(copy.exists), isFalse);
   });
 
   testWidgets('missing height asks and saves to profile', (tester) async {

@@ -15,11 +15,16 @@ class BreakdownRequest {
     required this.accuracy,
     this.heightCm,
     this.sessionExerciseId,
+    this.deleteVideoWhenDone = false,
   });
   final int exerciseId;
   final String path;
   final TrackAccuracy accuracy;
   final double? heightCm;
+
+  /// The video is the app's own copy (recorded here, or the picker's copy),
+  /// to delete once the breakdown is done with it.
+  final bool deleteVideoWhenDone;
 
   /// Set when started from a live workout, so the reps can be logged.
   final int? sessionExerciseId;
@@ -34,6 +39,7 @@ class BreakdownView {
     this.videoPath,
     this.savedId,
     this.sessionExerciseId,
+    this.deleteVideoWhenDone = false,
   });
   final Exercise exercise;
   final SetAnalysis analysis;
@@ -42,17 +48,19 @@ class BreakdownView {
   final String? videoPath;
   final int? savedId;
   final int? sessionExerciseId;
+
+  /// See [BreakdownRequest.deleteVideoWhenDone].
+  final bool deleteVideoWhenDone;
 }
 
-/// True for a video kept in the app's own cache (recorded here, or the copy
-/// the file picker makes), which can be deleted when the breakdown closes.
-/// Videos elsewhere (the gallery) are never touched.
-bool isAppCacheVideo(String path) {
+/// True for the copy the file picker makes in the app's cache (Android
+/// copies a picked video there). The original in the gallery is untouched.
+bool isPickerCopy(String path) => path.replaceAll('\\', '/').contains('/cache/file_picker/');
+
+/// Deletes [path] if it exists, ignoring failures.
+void deleteVideoFile(String path) {
   try {
-    final cache = Directory.systemTemp.resolveSymbolicLinksSync();
-    final file = File(path).absolute.path;
-    return file.startsWith(cache) || file.startsWith(Directory.systemTemp.path);
-  } catch (_) {
-    return false;
-  }
+    final f = File(path);
+    if (f.existsSync()) f.deleteSync();
+  } catch (_) {}
 }

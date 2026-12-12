@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../exercises/exercise.dart';
 import '../../exercises/exercise_repository.dart';
 import '../analysis/form_analysis_repository.dart';
@@ -37,10 +38,19 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
     _run();
   }
 
+  /// True once the breakdown screen has taken over the video.
+  bool _handedOver = false;
+
   @override
   void dispose() {
     _cancelled = true;
+    // Leaving after an error (or mid-way) still cleans up the app's copy.
+    if (!_handedOver) _discardVideo();
     super.dispose();
+  }
+
+  void _discardVideo() {
+    if (widget.request.deleteVideoWhenDone) deleteVideoFile(widget.request.path);
   }
 
   Future<void> _run() async {
@@ -81,11 +91,19 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
         heightCm: req.heightCm,
       );
       int? savedId;
+      String? saveError;
       if (analysis.reps.isNotEmpty) {
-        savedId = await ref.read(formAnalysisRepositoryProvider).save(exercise.id, analysis);
-        ref.read(workoutRevisionProvider.notifier).bump();
+        // A breakdown that can't be saved is still worth seeing.
+        try {
+          savedId = await ref.read(formAnalysisRepositoryProvider).save(exercise.id, analysis);
+          ref.read(workoutRevisionProvider.notifier).bump();
+        } catch (e) {
+          saveError = 'This breakdown could not be saved ($e). It is shown here only.';
+        }
       }
       if (!mounted) return;
+      if (saveError != null) showSnack(context, saveError);
+      _handedOver = true;
       context.pushReplacement(
         '/breakdown/view',
         extra: BreakdownView(
@@ -94,9 +112,11 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
           videoPath: req.path,
           savedId: savedId,
           sessionExerciseId: req.sessionExerciseId,
+          deleteVideoWhenDone: req.deleteVideoWhenDone,
         ),
       );
     } on TrackingCancelled {
+      _discardVideo();
       if (mounted) context.pop();
     } on VideoReadException catch (e) {
       if (mounted) setState(() => _error = e.message);

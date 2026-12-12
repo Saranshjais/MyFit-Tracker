@@ -100,6 +100,7 @@ Future<void> showAnalyseSetup(
       accuracy: choice.accuracy,
       heightCm: choice.heightCm,
       sessionExerciseId: sessionExerciseId,
+      deleteVideoWhenDone: choice.record || isPickerCopy(path),
     ),
   );
 }
