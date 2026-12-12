@@ -11,7 +11,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Hosts the Flutter app and the form coach's screen recording channel.
+ * Hosts the Flutter app, the form coach's screen recording channel and the
+ * set breakdown's video frame reader.
  *
  * Recording uses Android's screen capture, so the video contains exactly what
  * the coach screen shows. Android asks the user for permission every time.
@@ -19,9 +20,14 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var pendingStart: MethodChannel.Result? = null
     private var pendingAudio = false
+    private var videoReader: VideoFrameReader? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val reader = VideoFrameReader(applicationContext)
+        videoReader = reader
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, VideoFrameReader.CHANNEL)
+            .setMethodCallHandler(reader::handle)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         ScreenRecordService.onStoppedElsewhere = { path ->
             runOnUiThread { channel.invokeMethod("stopped", path) }
@@ -44,6 +50,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        videoReader?.release()
+        videoReader = null
         ScreenRecordService.onStoppedElsewhere = null
         super.onDestroy()
     }
