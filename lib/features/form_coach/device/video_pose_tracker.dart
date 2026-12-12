@@ -54,14 +54,13 @@ class TrackingCancelled implements Exception {}
 
 /// Reads a whole video and finds the body in each frame.
 class VideoPoseTracker {
-  VideoPoseTracker({
-    required VideoFrameSource Function() source,
-    required PoseFrameDetector Function(TrackAccuracy accuracy) detector,
-  }) : _source = source,
-       _detector = detector;
+  VideoPoseTracker({required this.source, required this.detector});
 
-  final VideoFrameSource Function() _source;
-  final PoseFrameDetector Function(TrackAccuracy) _detector;
+  /// Makes a frame reader for each video.
+  final VideoFrameSource Function() source;
+
+  /// Makes a body detector for each video.
+  final PoseFrameDetector Function(TrackAccuracy accuracy) detector;
 
   /// Longest video accepted, to keep the wait reasonable.
   static const maxDuration = Duration(minutes: 3);
@@ -75,22 +74,22 @@ class VideoPoseTracker {
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
   }) async {
-    final source = _source();
-    final detector = _detector(accuracy);
+    final reader = source();
+    final bodies = detector(accuracy);
     try {
       final step = accuracy == TrackAccuracy.best ? 1 : 2;
-      final info = await source.open(path, step: step);
+      final info = await reader.open(path, step: step);
       if (info.duration > maxDuration) throw const VideoReadException('Pick a video under 3 minutes.');
       var total = math.max(1, (info.frameCount / step).ceil());
       final frames = <TrackFrame>[];
       onProgress?.call(0, total);
       while (true) {
         if (isCancelled?.call() ?? false) throw TrackingCancelled();
-        final got = await source.next(batch);
+        final got = await reader.next(batch);
         if (got.isEmpty) break;
         for (final f in got) {
           if (isCancelled?.call() ?? false) throw TrackingCancelled();
-          frames.add(TrackFrame(f.time, await detector.detect(f, info, source.format)));
+          frames.add(TrackFrame(f.time, await bodies.detect(f, info, reader.format)));
           // The frame count is an estimate on some phones.
           total = math.max(total, frames.length);
           onProgress?.call(frames.length, total);
@@ -100,8 +99,8 @@ class VideoPoseTracker {
       onProgress?.call(frames.length, frames.length);
       return PoseTrack(frames: frames, imageSize: uprightSize(info));
     } finally {
-      await source.close();
-      await detector.close();
+      await reader.close();
+      await bodies.close();
     }
   }
 }

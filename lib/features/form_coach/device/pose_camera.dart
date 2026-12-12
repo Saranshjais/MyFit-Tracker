@@ -196,7 +196,6 @@ const _landmarkJoints = {
 };
 
 /// Converts an ML Kit pose to the coach's own joints.
-@visibleForTesting
 PoseFrame toPoseFrame(Pose pose, Size size, Duration time) => PoseFrame(
   landmarks: {
     for (final e in _landmarkJoints.entries)
