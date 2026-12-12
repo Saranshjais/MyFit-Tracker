@@ -40,6 +40,7 @@ void main() {
       );
     }
     expect(a.score, 100);
+    expect(a.scored, isTrue);
     expect(a.headline.en, startsWith('Clean set.'));
     expect(a.headline.hi, isNotEmpty);
   });
@@ -203,6 +204,9 @@ void main() {
     }
     expect(a.headline.en, isNot(startsWith('Clean set')));
     expect(a.headline.en, contains('side-on'));
+    // Nothing about form was judged, so there is no score to show.
+    expect(a.scored, isFalse);
+    expect(a.reps.every((r) => !r.scored), isTrue);
   });
 
   test('no reps', () {

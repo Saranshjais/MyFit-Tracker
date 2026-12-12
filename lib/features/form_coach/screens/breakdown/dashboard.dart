@@ -49,7 +49,7 @@ class BreakdownHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final p = context.palette;
-    final empty = analysis.reps.isEmpty;
+    final empty = !analysis.scored;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -193,7 +193,7 @@ class RepCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '$label, score ${result.score}',
+      label: result.scored ? '$label, score ${result.score}' : '$label, not scored',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -211,10 +211,10 @@ class RepCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
-                  '${result.score}',
+                  result.scored ? '${result.score}' : '–',
                   style: t.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: scoreColor(p, result.score),
+                    color: result.scored ? scoreColor(p, result.score) : p.textMuted,
                     fontFeatures: _tabular,
                     height: 1.1,
                   ),

@@ -119,10 +119,10 @@ class _Report extends ConsumerWidget {
                 ),
               ),
               Text(
-                a.reps.isEmpty ? '–' : '${a.score}',
+                a.scored ? '${a.score}' : '–',
                 style: t.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w900,
-                  color: a.reps.isEmpty ? p.textMuted : scoreColor(p, a.score),
+                  color: a.scored ? scoreColor(p, a.score) : p.textMuted,
                 ),
               ),
               Padding(
@@ -193,8 +193,11 @@ class _RepLine extends StatelessWidget {
           SizedBox(
             width: 36,
             child: Text(
-              '${rep.score}',
-              style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: scoreColor(p, rep.score)),
+              !isReps || rep.scored ? '${rep.score}' : '–',
+              style: t.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: !isReps || rep.scored ? scoreColor(p, rep.score) : p.textMuted,
+              ),
             ),
           ),
           Expanded(

@@ -34,7 +34,12 @@ class _BreakdownHistoryCardState extends ConsumerState<BreakdownHistoryCard> {
     final p = context.palette;
     final latest = list.first;
     final older = list.skip(1).take(_all ? list.length : 4).toList();
-    final trend = list.take(10).toList().reversed.map((s) => s.analysis.score).toList();
+    final trend = [
+      for (final s in list.take(10).toList().reversed)
+        if (s.analysis.scored) s.analysis.score,
+    ];
+    String score(SavedAnalysis s) => s.analysis.scored ? '${s.analysis.score}' : '–';
+    Color scoreTint(SavedAnalysis s) => s.analysis.scored ? scoreColor(p, s.analysis.score) : p.textMuted;
 
     String what(SavedAnalysis s) => switch (s.analysis.kind) {
       AnalysisKind.reps => '${s.analysis.reps.length} ${s.analysis.reps.length == 1 ? 'rep' : 'reps'}',
@@ -70,10 +75,10 @@ class _BreakdownHistoryCardState extends ConsumerState<BreakdownHistoryCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${latest.analysis.score}',
+                      score(latest),
                       style: t.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w900,
-                        color: scoreColor(p, latest.analysis.score),
+                        color: scoreTint(latest),
                         height: 1,
                       ),
                     ),
@@ -116,12 +121,9 @@ class _BreakdownHistoryCardState extends ConsumerState<BreakdownHistoryCard> {
                         SizedBox(
                           width: 32,
                           child: Text(
-                            '${s.analysis.score}',
+                            score(s),
                             textAlign: TextAlign.end,
-                            style: t.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: scoreColor(p, s.analysis.score),
-                            ),
+                            style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: scoreTint(s)),
                           ),
                         ),
                       ],

@@ -98,7 +98,9 @@ class _BreakdownScreenState extends ConsumerState<BreakdownScreen> {
     final language = ref.read(settingsProvider).coachLanguage;
     final voice = _voice ??= ref.read(coachVoiceFactoryProvider)();
     await voice.setLanguage(language);
-    final text = language == CoachLanguage.hindi
+    final text = !_a.scored
+        ? _a.headline.of(language)
+        : language == CoachLanguage.hindi
         ? '100 में से ${_a.score}। ${_a.headline.hi}'
         : '${_a.score} out of 100. ${_a.headline.en}';
     await voice.say(text);
