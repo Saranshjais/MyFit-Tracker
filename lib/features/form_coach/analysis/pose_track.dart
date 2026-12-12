@@ -29,9 +29,11 @@ class PoseTrack {
 const _smoothGap = Duration(milliseconds: 150);
 
 /// Removes detector jitter without delaying the movement: for each joint, a
-/// centred median of five frames (drops one-frame spikes) and then a centred
-/// mean of five (evens out the rest). Windows stay symmetric, so a steady
-/// movement isn't shifted, and only use frames where the joint is seen.
+/// centred median of seven frames (drops the detector putting a joint
+/// somewhere wrong for up to three frames, e.g. a weight hiding the wrist)
+/// and then a centred mean of five (evens out the rest). Windows stay
+/// symmetric, so a steady movement isn't shifted, and only use frames where
+/// the joint is seen.
 PoseTrack smoothTrack(PoseTrack raw) {
   final n = raw.frames.length;
   final out = [for (final f in raw.frames) f.pose == null ? null : Map<Joint, Landmark>.of(f.pose!.landmarks)];
@@ -47,11 +49,11 @@ PoseTrack smoothTrack(PoseTrack raw) {
     final ys = [for (final i in idx) raw.frames[i].pose!.landmarks[joint]!.y];
     final times = [for (final i in idx) raw.frames[i].time];
 
-    List<double> pass(List<double> v, double Function(List<double>) combine) => [
-      for (var k = 0; k < v.length; k++) combine(_window(v, times, k)),
+    List<double> pass(List<double> v, double Function(List<double>) combine, int half) => [
+      for (var k = 0; k < v.length; k++) combine(_window(v, times, k, half)),
     ];
-    final mx = pass(pass(xs, _median), _mean);
-    final my = pass(pass(ys, _median), _mean);
+    final mx = pass(pass(xs, _median, 3), _mean, 2);
+    final my = pass(pass(ys, _median, 3), _mean, 2);
     for (var k = 0; k < idx.length; k++) {
       final l = out[idx[k]]![joint]!;
       out[idx[k]]![joint] = Landmark(mx[k], my[k], z: l.z, likelihood: l.likelihood);
@@ -71,11 +73,11 @@ PoseTrack smoothTrack(PoseTrack raw) {
   );
 }
 
-/// Up to two neighbours on each side of [k], the same number on both sides,
-/// and none across a gap in time.
-List<double> _window(List<double> v, List<Duration> times, int k) {
+/// Up to [maxHalf] neighbours on each side of [k], the same number on both
+/// sides, and none across a gap in time.
+List<double> _window(List<double> v, List<Duration> times, int k, int maxHalf) {
   var half = 0;
-  while (half < 2 &&
+  while (half < maxHalf &&
       k - half - 1 >= 0 &&
       k + half + 1 < v.length &&
       times[k] - times[k - half - 1] <= _smoothGap * (half + 1) &&

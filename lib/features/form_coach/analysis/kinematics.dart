@@ -54,21 +54,37 @@ PointMotion trackPoint(
       else
         (lowest - o.dy) / typicalTorsoPx * 100,
   ];
-  final speed = <double?>[];
+  // Speed over ±2 frames (about a tenth of a second), then a 5-frame median,
+  // so a detector slip of a frame or two can't pass for a fast rep.
+  final raw = <double?>[];
   final rising = <bool>[];
   for (var i = 0; i < at.length; i++) {
-    final a = i > 0 ? i - 1 : i, b = i + 1 < at.length ? i + 1 : i;
+    var a = i, b = i;
+    while (a > 0 && i - a < 2 && at[a - 1] != null) {
+      a--;
+    }
+    while (b < at.length - 1 && b - i < 2 && at[b + 1] != null) {
+      b++;
+    }
     final pa = at[a], pb = at[b];
     final dt = (times[b] - times[a]).inMicroseconds / 1e6;
-    if (pa == null || pb == null || dt <= 0 || at[i] == null) {
-      speed.add(null);
+    if (pa == null || pb == null || dt <= 0 || at[i] == null || a == b) {
+      raw.add(null);
       rising.add(false);
       continue;
     }
     final v = (pb - pa) / dt;
-    speed.add(cmPerPixel == null ? null : v.distance * cmPerPixel / 100);
+    raw.add(cmPerPixel == null ? null : v.distance * cmPerPixel / 100);
     rising.add(v.dy < 0);
   }
+  final speed = [
+    for (var i = 0; i < raw.length; i++)
+      () {
+        if (raw[i] == null) return null;
+        final w = [for (var j = math.max(0, i - 2); j <= math.min(raw.length - 1, i + 2); j++) ?raw[j]]..sort();
+        return w[w.length ~/ 2];
+      }(),
+  ];
   return PointMotion(at: at, height: height, heightUnit: unit, speed: speed, rising: rising);
 }
 

@@ -89,6 +89,15 @@ void main() {
     expect(found.first.start, 0);
   });
 
+  test('a video that starts mid-rep does not count that rep', () {
+    // Starts just past the top, already on the way down, then one full rep.
+    final s = signal([(1, 0.3, 1.5)], rest: 0.5);
+    final falling = [for (var i = 1; i <= 45; i++) 90 - 90 * (1 - math.cos(math.pi * i / 45)) / 2];
+    final values = <double?>[...falling, ...s.values];
+    final times = [for (var i = 0; i < values.length; i++) Duration(milliseconds: 33 * i)];
+    expect(segmentReps(values: values, times: times, workIsLower: false, minRange: 30), hasLength(1));
+  });
+
   test('an unfinished last rep is dropped', () {
     final s = signal([(1, 0.3, 1.5), (1, 0.3, 1.5)]);
     final rise = [for (var i = 1; i <= 30; i++) 90 * (1 - math.cos(math.pi * i / 30)) / 2];

@@ -176,8 +176,11 @@ List<RepWindow> segmentReps({
       final prev = k > 0 ? pivots[k - 1] : null;
       if (prev != null && prev.isWork) continue;
       // Starting at the work end is a real first rep only at the start of
-      // the set; after a gap it is the second half of a rep seen partly.
-      if (prev == null && !identical(run, runs.first)) continue;
+      // the set, and only when the person was holding there (a deadlift
+      // set up on the floor). Otherwise the video began mid-rep.
+      if (prev == null && (!identical(run, runs.first) || !_heldAtStart(run, runTimes, pivots[k].index, next.index))) {
+        continue;
+      }
       final s = prev?.index ?? pivots[k].index;
       final w = pivots[k].index, e = next.index;
       final y = run.y;
@@ -198,6 +201,22 @@ List<RepWindow> segmentReps({
     }
   }
   return reps;
+}
+
+/// How long someone must hold the work position at the very start for a
+/// rep starting there to count.
+const _startHold = Duration(milliseconds: 300);
+
+/// True when the run's first [_startHold] stays near the turning point [w]
+/// (within a tenth of the way to [e]).
+bool _heldAtStart(_Run run, List<Duration> times, int w, int e) {
+  final y = run.y;
+  final range = (y[w] - y[e]).abs();
+  if (times.last - times.first < _startHold) return false;
+  for (var i = 0; i < y.length && times[i] - times.first <= _startHold; i++) {
+    if ((y[i] - y[w]).abs() > 0.1 * range) return false;
+  }
+  return true;
 }
 
 /// Units per second, by central difference.

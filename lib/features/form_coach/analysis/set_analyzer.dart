@@ -353,13 +353,19 @@ SetAnalysis _repsSet(
         }
       }
     }
-    final phaseTimes = {for (final p in MovePhase.values) p: w.phaseTime(p, f.times)};
+    // A rep seen from its turning point (a deadlift from the floor) has no
+    // start pause or way in to time.
+    final fromTurn = w.start == w.work;
+    final phaseTimes = {
+      for (final p in MovePhase.values)
+        if (!fromTurn || (p != MovePhase.restPause && p != MovePhase.toWork)) p: w.phaseTime(p, f.times),
+    };
     if (timed) {
       final ecc = w.phases[profile.eccentric]!;
       if (ecc.$2 <= ecc.$1) {
         results.add(const CheckResult(loweringTimeId, CheckStatus.notChecked, reason: notSeenReason));
       } else {
-        final seconds = phaseTimes[profile.eccentric]!.inMicroseconds / 1e6;
+        final seconds = w.phaseTime(profile.eccentric!, f.times).inMicroseconds / 1e6;
         final fast = seconds < profile.tempo!.min;
         results.add(CheckResult(loweringTimeId, fast ? CheckStatus.failed : CheckStatus.passed, value: seconds));
         if (fast) score -= tempoPenalty(seconds, profile.tempo!.min);

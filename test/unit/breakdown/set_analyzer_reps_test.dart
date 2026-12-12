@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/set_analysis.dart';
 import 'package:myfit_tracker/features/form_coach/analysis/set_analyzer.dart';
@@ -118,6 +120,53 @@ void main() {
     }
     expect(a.cmPerPixel, isNotNull);
     expect(a.series!.heightUnit, DisplayUnit.cm);
+  });
+
+  test('detector jitter does not inflate the peak speed', () {
+    const reps = [CurlRep(), CurlRep()];
+    final clean = _curls(reps);
+    final bodies = curlBodies(reps: reps);
+    // Three frames per rep where the detector puts the wrist 60 px off (the
+    // weight hiding it), then back.
+    for (final r in clean.reps) {
+      final at = clean.series!.frameAt(r.workAt! - const Duration(milliseconds: 400));
+      for (var i = at; i < at + 3; i++) {
+        final w = bodies[i][Joint.leftWrist]!;
+        bodies[i] = {...bodies[i], Joint.leftWrist: Landmark(w.x + 60, w.y - 60, z: w.z, likelihood: w.likelihood)};
+      }
+    }
+    final noisy = analyzeSet(
+      exercise: 'Barbell Curl',
+      program: _program('Barbell Curl'),
+      track: trackOf(bodies),
+      heightCm: 175,
+    );
+    for (var k = 0; k < clean.reps.length; k++) {
+      // Without the filtering this glitch read about 75% fast.
+      expect(noisy.reps[k].peakSpeed!, lessThan(clean.reps[k].peakSpeed! * 1.3), reason: 'rep ${k + 1}');
+    }
+  });
+
+  test('a rep seen from its turning point leaves out the phases before it', () {
+    // Starts held at the top of a curl for a moment (like a deadlift set-up
+    // on the floor), lowers, then one full curl.
+    final top = [for (var i = 0; i < 20; i++) sideBody(forearm: 140)];
+    final bodies = [
+      ...top,
+      ...curlBodies(reps: const [CurlRep()], restS: 0.6).skip(0),
+    ];
+    // Lower from the top to the start first.
+    final lowering = [for (var i = 1; i <= 60; i++) sideBody(forearm: 140 * (1 + math.cos(math.pi * i / 60)) / 2)];
+    final a = analyzeSet(
+      exercise: 'Barbell Curl',
+      program: _program('Barbell Curl'),
+      track: trackOf([...top, ...lowering, ...bodies.skip(20)]),
+      heightCm: 175,
+    );
+    expect(a.reps, hasLength(2));
+    expect(a.reps.first.phaseTimes.containsKey(MovePhase.toWork), isFalse);
+    expect(a.reps.first.phaseTimes.containsKey(MovePhase.back), isTrue);
+    expect(a.reps.first.check('top')!.status, CheckStatus.passed);
   });
 
   test('without height values are torso percent and speed is null', () {
