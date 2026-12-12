@@ -87,6 +87,7 @@ final coreCardioPrograms = <FormProgram>[
         ),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lift',
         cue: const Phrase('Lift your shoulder blades off the floor', 'कंधों को ज़मीन से थोड़ा ऊपर उठाएँ'),
         timing: CheckTiming.atPeak,
@@ -95,6 +96,7 @@ final coreCardioPrograms = <FormProgram>[
         joints: (p) => {p.near.shoulder},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'not_situp',
         cue: const Phrase("Curl up only partway, this isn't a sit-up", 'बस आधा ऊपर उठें, यह सिट-अप नहीं है'),
         timing: CheckTiming.atPeak,
@@ -132,6 +134,7 @@ final coreCardioPrograms = <FormProgram>[
         test: (p, m) => faultIf(m.range('lean') > 30, {p.near.shoulder, p.near.hip}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'height',
         cue: const Phrase('Raise your knees up to hip height', 'घुटनों को कूल्हे की ऊँचाई तक उठाएँ'),
         timing: CheckTiming.atPeak,
@@ -165,6 +168,7 @@ final coreCardioPrograms = <FormProgram>[
     metrics: const {'twist': _twist},
     checks: [
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'reach_one',
         cue: _twistFurther,
         timing: CheckTiming.atPeak,
@@ -173,6 +177,7 @@ final coreCardioPrograms = <FormProgram>[
         joints: (_) => wrists,
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'reach_other',
         cue: _twistFurther,
         timing: CheckTiming.atRest,
@@ -283,6 +288,7 @@ final coreCardioPrograms = <FormProgram>[
     driver: Driver((p) => p.kneeAngle(), workIsLower: false, minRange: 30),
     checks: [
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'seat_high',
         cue: const Phrase(
           'Seat looks too high, your knee nearly locks',
@@ -295,6 +301,7 @@ final coreCardioPrograms = <FormProgram>[
         priority: Priority.technique,
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'seat_low',
         cue: const Phrase('Seat looks too low, raise it a little', 'सीट नीची लग रही है, थोड़ा ऊपर करें'),
         timing: CheckTiming.atPeak,
@@ -393,6 +400,7 @@ final coreCardioPrograms = <FormProgram>[
       ),
       backFlat(),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'hinge',
         cue: const Phrase("Hinge at your hips, don't squat the swing", 'कूल्हों से झुकें, स्क्वाट न करें'),
         timing: CheckTiming.atPeak,
@@ -411,6 +419,7 @@ final coreCardioPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.above(p.near.wrist, p.near.shoulder) > 0.1, {p.near.wrist, p.near.shoulder}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'hip_snap',
         cue: const Phrase('Snap your hips forward and stand tall', 'कूल्हे आगे धकेलें और सीधे खड़े हों'),
         timing: CheckTiming.atRest,
@@ -443,6 +452,7 @@ final coreCardioPrograms = <FormProgram>[
         },
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'stand_tall',
         cue: const Phrase('Stand up fully at the top', 'ऊपर पूरा सीधा खड़े हों'),
         timing: CheckTiming.atRest,

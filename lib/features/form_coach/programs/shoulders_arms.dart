@@ -28,6 +28,7 @@ FormProgram _curl(String name) => FormProgram(
     elbowsPinned(),
     noSwing(),
     rangeCheck(
+      label: const Phrase('', ''),
       id: 'top',
       cue: _curlUp,
       timing: CheckTiming.atPeak,
@@ -36,6 +37,7 @@ FormProgram _curl(String name) => FormProgram(
       joints: (p) => {p.near.elbow, p.near.wrist},
     ),
     rangeCheck(
+      label: const Phrase('', ''),
       id: 'bottom',
       cue: _curlDown,
       timing: CheckTiming.atRest,
@@ -63,6 +65,7 @@ final shoulderArmPrograms = <FormProgram>[
       wristsOverElbows(),
       evenArms(cue: _pressEvenly),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: _pressUp,
         timing: CheckTiming.atPeak,
@@ -71,6 +74,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => p.isFront ? elbows : {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Lower until your elbows reach shoulder height', 'कोहनियाँ कंधे की ऊँचाई तक नीचे लाएँ'),
         timing: CheckTiming.atRest,
@@ -118,6 +122,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.ahead(p.near.wrist, p.near.shoulder) > 0.25, {p.near.wrist}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: const Phrase('Lock your arms out overhead', 'हाथ सिर के ऊपर पूरे सीधे करें'),
         timing: CheckTiming.atPeak,
@@ -126,6 +131,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => p.isFront ? elbows : {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Lower the bar to your collarbone', 'बार को हंसली (कॉलरबोन) तक नीचे लाएँ'),
         timing: CheckTiming.atRest,
@@ -164,6 +170,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => eachSide((s) => faultIf(p.elbowAngle(s) < 130, {s.elbow})),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'height',
         cue: Cues.raiseToShoulder,
         timing: CheckTiming.atPeak,
@@ -196,6 +203,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.elbowAngle() < 140, {p.near.elbow}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'height',
         cue: Cues.raiseToShoulder,
         timing: CheckTiming.atPeak,
@@ -229,6 +237,7 @@ final shoulderArmPrograms = <FormProgram>[
         cue: const Phrase('Keep your body still, move only your arms', 'शरीर स्थिर रखें, सिर्फ़ हाथ चलाएँ'),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'height',
         cue: const Phrase('Raise your arms out to shoulder level', 'हाथ बगल से कंधे के स्तर तक उठाएँ'),
         timing: CheckTiming.atPeak,
@@ -254,6 +263,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.above(p.near.wrist, p.near.shoulder) < 0.1, {p.near.wrist}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Pull further, elbows back past your shoulders', 'और खींचें, कोहनियाँ कंधों से पीछे'),
         timing: CheckTiming.atPeak,
@@ -327,6 +337,7 @@ final shoulderArmPrograms = <FormProgram>[
     driver: Driver((p) => p.elbowAngle(), workIsLower: true, minRange: 40),
     checks: [
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'top',
         cue: _curlUp,
         timing: CheckTiming.atPeak,
@@ -335,6 +346,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'bottom',
         cue: const Phrase('Lower until your arms are nearly straight', 'हाथ लगभग सीधे होने तक नीचे लाएँ'),
         timing: CheckTiming.atRest,
@@ -366,6 +378,7 @@ final shoulderArmPrograms = <FormProgram>[
         cue: const Phrase('Keep your body still, bend only at the elbows', 'शरीर स्थिर रखें, सिर्फ़ कोहनी मोड़ें'),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: const Phrase('Straighten your arms fully at the bottom', 'नीचे हाथ पूरे सीधे करें'),
         timing: CheckTiming.atPeak,
@@ -392,6 +405,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.fromUp(p.near.shoulder, p.near.elbow) > 35, {p.near.elbow}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: Cues.straightenArms,
         timing: CheckTiming.atPeak,
@@ -400,6 +414,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Lower the weight further behind your head', 'वज़न सिर के पीछे और नीचे ले जाएँ'),
         timing: CheckTiming.atRest,
@@ -436,6 +451,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, m) => faultIf(m.range('upper_arm') > 25, {p.near.shoulder, p.near.elbow}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Lower the bar closer to your forehead', 'बार को माथे के और पास लाएँ'),
         timing: CheckTiming.atPeak,
@@ -444,6 +460,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: Cues.straightenArms,
         timing: CheckTiming.atRest,
@@ -463,6 +480,7 @@ final shoulderArmPrograms = <FormProgram>[
     driver: Driver((p) => p.elbowAngle(), workIsLower: true, minRange: 35),
     checks: [
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'too_deep',
         cue: const Phrase("Don't go too deep, stop at 90 degrees", 'बहुत नीचे न जाएँ, 90 डिग्री पर रुकें'),
         timing: CheckTiming.atPeak,
@@ -477,6 +495,7 @@ final shoulderArmPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.across(p.near.hip, p.near.wrist) > 0.4, {p.near.hip}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase(
           'Lower until your elbows are bent to 90 degrees',
@@ -488,6 +507,7 @@ final shoulderArmPrograms = <FormProgram>[
         joints: (p) => {p.near.elbow},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: const Phrase('Push up until your arms are straight', 'हाथ सीधे होने तक ऊपर उठें'),
         timing: CheckTiming.atRest,

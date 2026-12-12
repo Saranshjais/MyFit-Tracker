@@ -94,29 +94,55 @@ abstract final class Setups {
 
 // -----------------------------------------------------------------------------
 // Reusable checks. Thresholds are deliberately forgiving: a missed small
-// fault is better than nagging about good form.
+// fault is better than nagging about good form. Each one also says what it
+// measures, for set breakdowns.
+
+/// The value from [value] when every joint in [needs] is seen, else null.
+Measure? measureIf(PoseView p, Iterable<Joint> needs, double Function() value, MeasureUnit unit) {
+  for (final j in needs) {
+    if (!p.sees(j)) return null;
+  }
+  return Measure(value(), unit);
+}
 
 /// Plank line: hips dropping below the shoulder–ankle line.
-FormCheck hipSag({double limit = 0.15, String id = 'hip_sag', Set<CameraView>? views}) => FormCheck(
+FormCheck hipSag({double limit = 0.15, String id = 'hip_sag', Set<CameraView>? views, Phrase? label}) => FormCheck(
   id: id,
   cue: Cues.hipsSag,
+  label: label ?? const Phrase('Hips in line', 'कूल्हे सीध में'),
   priority: Priority.safety,
   views: views,
   test: (p, _) => faultIf(p.belowLine(p.near.hip, p.near.shoulder, p.near.ankle) > limit, {p.near.hip}),
+  measure: (p, _) => measureIf(
+    p,
+    [p.near.hip, p.near.shoulder, p.near.ankle],
+    () => p.belowLine(p.near.hip, p.near.shoulder, p.near.ankle),
+    MeasureUnit.torso,
+  ),
+  target: CheckTarget(atMost: limit),
 );
 
 /// Plank line: hips piked up above the shoulder–ankle line.
-FormCheck hipPike({double limit = 0.25, Set<CameraView>? views}) => FormCheck(
+FormCheck hipPike({double limit = 0.25, Set<CameraView>? views, Phrase? label}) => FormCheck(
   id: 'hip_pike',
   cue: Cues.hipsHigh,
+  label: label ?? const Phrase('Hips not piked', 'कूल्हे ज़्यादा ऊपर नहीं'),
   views: views,
   test: (p, _) => faultIf(p.belowLine(p.near.hip, p.near.shoulder, p.near.ankle) < -limit, {p.near.hip}),
+  measure: (p, _) => measureIf(
+    p,
+    [p.near.hip, p.near.shoulder, p.near.ankle],
+    () => -p.belowLine(p.near.hip, p.near.shoulder, p.near.ankle),
+    MeasureUnit.torso,
+  ),
+  target: CheckTarget(atMost: limit),
 );
 
 /// Head dropping or craning out of line with the back (side view).
-FormCheck headInLine({double minAngle = 140, Phrase cue = Cues.headInLine}) => FormCheck(
+FormCheck headInLine({double minAngle = 140, Phrase cue = Cues.headInLine, Phrase? label}) => FormCheck(
   id: 'head',
   cue: cue,
+  label: label ?? const Phrase('Head in line', 'सिर सीध में'),
   priority: Priority.detail,
   views: const {CameraView.side},
   test: (p, _) {
@@ -124,13 +150,21 @@ FormCheck headInLine({double minAngle = 140, Phrase cue = Cues.headInLine}) => F
     if (!p.sees(s.ear)) return null;
     return faultIf(p.angle(s.ear, s.shoulder, s.hip) < minAngle, {s.ear, s.shoulder});
   },
+  measure: (p, _) => measureIf(
+    p,
+    [p.near.ear, p.near.shoulder, p.near.hip],
+    () => p.angle(p.near.ear, p.near.shoulder, p.near.hip),
+    MeasureUnit.degrees,
+  ),
+  target: CheckTarget(atLeast: minAngle),
 );
 
 /// Upper-back rounding, seen as the head and shoulders folding down off the
 /// line of the back (side view). A rough guide, so kept lenient.
-FormCheck backFlat({double minAngle = 130, CheckTiming timing = CheckTiming.whileMoving}) => FormCheck(
+FormCheck backFlat({double minAngle = 130, CheckTiming timing = CheckTiming.whileMoving, Phrase? label}) => FormCheck(
   id: 'back_flat',
   cue: Cues.backFlat,
+  label: label ?? const Phrase('Back flat', 'पीठ सीधी'),
   timing: timing,
   views: const {CameraView.side},
   test: (p, _) {
@@ -138,7 +172,18 @@ FormCheck backFlat({double minAngle = 130, CheckTiming timing = CheckTiming.whil
     if (!p.sees(s.ear)) return null;
     return faultIf(p.angle(s.ear, s.shoulder, s.hip) < minAngle, {s.shoulder, s.ear});
   },
+  measure: (p, _) => measureIf(
+    p,
+    [p.near.ear, p.near.shoulder, p.near.hip],
+    () => p.angle(p.near.ear, p.near.shoulder, p.near.hip),
+    MeasureUnit.degrees,
+  ),
+  target: CheckTarget(atLeast: minAngle),
 );
+
+/// Forward lean of the torso, measured only when shoulder and hip are seen.
+Measure? _lean(PoseView p, {bool back = false}) =>
+    measureIf(p, [p.near.shoulder, p.near.hip], () => back ? -p.torsoLean : p.torsoLean, MeasureUnit.degrees);
 
 /// Torso leaning too far forward.
 FormCheck leanForward({
@@ -147,13 +192,17 @@ FormCheck leanForward({
   CheckTiming timing = CheckTiming.always,
   int priority = Priority.technique,
   String id = 'lean_forward',
+  Phrase? label,
 }) => FormCheck(
   id: id,
   cue: cue,
+  label: label ?? const Phrase('Chest up', 'छाती ऊपर'),
   timing: timing,
   priority: priority,
   views: const {CameraView.side},
   test: (p, _) => faultIf(p.torsoLean > maxLean, {p.near.shoulder, p.near.hip}),
+  measure: (p, _) => _lean(p),
+  target: CheckTarget(atMost: maxLean),
 );
 
 /// Torso leaning back.
@@ -163,35 +212,50 @@ FormCheck leanBack({
   CheckTiming timing = CheckTiming.always,
   int priority = Priority.technique,
   String id = 'lean_back',
+  Phrase? label,
 }) => FormCheck(
   id: id,
   cue: cue,
+  label: label ?? const Phrase('Not leaning back', 'पीछे नहीं झुके'),
   timing: timing,
   priority: priority,
   views: const {CameraView.side},
   test: (p, _) => faultIf(p.torsoLean < -maxLean, {p.near.shoulder, p.near.hip}),
+  measure: (p, _) => _lean(p, back: true),
+  target: CheckTarget(atMost: maxLean),
 );
 
 /// The torso rocked more than [maxRange] degrees during the rep. Needs a
 /// `lean` metric on the program.
-FormCheck noSwing({double maxRange = 12, Phrase cue = Cues.noSwing}) => FormCheck(
+FormCheck noSwing({double maxRange = 12, Phrase cue = Cues.noSwing, Phrase? label}) => FormCheck(
   id: 'swing',
   cue: cue,
+  label: label ?? const Phrase('Torso still', 'धड़ स्थिर'),
   timing: CheckTiming.perRep,
   views: const {CameraView.side},
   test: (p, m) => faultIf(m.range('lean') > maxRange, {p.near.shoulder, p.near.hip}),
+  measure: (p, m) => m.stats.containsKey('lean') ? Measure(m.range('lean'), MeasureUnit.degrees) : null,
+  target: CheckTarget(atMost: maxRange),
 );
 
 /// Upper arm drifting away from the side of the body (side view).
-FormCheck elbowsPinned({double maxAngle = 35}) => FormCheck(
+FormCheck elbowsPinned({double maxAngle = 35, Phrase? label}) => FormCheck(
   id: 'elbows_pinned',
   cue: Cues.elbowsPinned,
+  label: label ?? const Phrase('Elbows by your sides', 'कोहनियाँ शरीर के पास'),
   views: const {CameraView.side},
   test: (p, _) => faultIf(p.fromDown(p.near.shoulder, p.near.elbow) > maxAngle, {p.near.elbow}),
+  measure: (p, _) => measureIf(
+    p,
+    [p.near.shoulder, p.near.elbow],
+    () => p.fromDown(p.near.shoulder, p.near.elbow),
+    MeasureUnit.degrees,
+  ),
+  target: CheckTarget(atMost: maxAngle),
 );
 
 /// Moving too fast in one direction. [direction] +1 = into the work, −1 = on
-/// the way back.
+/// the way back. Live coach only: set breakdowns time each phase instead.
 FormCheck tempo({
   String id = 'tempo',
   required double maxSpeed,
@@ -199,52 +263,95 @@ FormCheck tempo({
   Phrase cue = Cues.lowerSlowly,
   int priority = Priority.detail,
   required Set<Joint> Function(PoseView p) joints,
+  Phrase? label,
 }) => FormCheck(
   id: id,
   cue: cue,
+  label: label ?? const Phrase('Controlled speed', 'कंट्रोल वाली रफ़्तार'),
   timing: CheckTiming.whileMoving,
   priority: priority,
+  isTempo: true,
   test: (p, m) => faultIf(m.direction == direction && m.speed > maxSpeed, joints(p)),
+  measure: (p, m) => Measure(m.speed, MeasureUnit.degrees),
+  target: CheckTarget(atMost: maxSpeed),
 );
 
 /// Shoulders shrugging up towards the ears compared with the start (front
 /// view). [keep] is the share of the starting neck height that must remain.
-FormCheck noShrug({double keep = 0.72}) => FormCheck(
+FormCheck noShrug({double keep = 0.72, Phrase? label}) => FormCheck(
   id: 'shrug',
   cue: Cues.shouldersDown,
+  label: label ?? const Phrase('Shoulders down', 'कंधे नीचे'),
   views: const {CameraView.front},
   test: (p, _) {
     final base = p.baseline.neck;
     if (base == null || base <= 0) return null;
     return faultIf(p.neck < base * keep, shoulders);
   },
+  measure: (p, _) {
+    final base = p.baseline.neck;
+    if (base == null || base <= 0) return null;
+    return measureIf(
+      p,
+      const [Joint.leftEar, Joint.rightEar, ...shoulders],
+      () => 100 * p.neck / base,
+      MeasureUnit.percent,
+    );
+  },
+  target: CheckTarget(atLeast: keep * 100),
 );
 
 /// Wrists at different heights (front view).
-FormCheck evenArms({double maxGap = 0.2, Phrase cue = Cues.evenArms, CheckTiming timing = CheckTiming.whileMoving}) =>
-    FormCheck(
-      id: 'even_arms',
-      cue: cue,
-      timing: timing,
-      views: const {CameraView.front},
-      test: (p, _) => faultIf(p.above(Joint.leftWrist, Joint.rightWrist).abs() > maxGap, wrists),
-    );
+FormCheck evenArms({
+  double maxGap = 0.2,
+  Phrase cue = Cues.evenArms,
+  CheckTiming timing = CheckTiming.whileMoving,
+  Phrase? label,
+}) => FormCheck(
+  id: 'even_arms',
+  cue: cue,
+  label: label ?? const Phrase('Arms even', 'दोनों हाथ बराबर'),
+  timing: timing,
+  views: const {CameraView.front},
+  test: (p, _) => faultIf(p.above(Joint.leftWrist, Joint.rightWrist).abs() > maxGap, wrists),
+  measure: (p, _) => measureIf(p, wrists, () => p.above(Joint.leftWrist, Joint.rightWrist).abs(), MeasureUnit.torso),
+  target: CheckTarget(atMost: maxGap),
+);
+
+/// Forearm tilt from vertical on each side where the wrist is above the
+/// elbow (pressing), or null when neither is pressing.
+double? _worstForearmTilt(PoseView p) {
+  double? worst;
+  for (final s in SideJoints.both) {
+    if (!p.sees(s.wrist) || !p.sees(s.elbow) || p[s.wrist].dy >= p[s.elbow].dy) continue;
+    final tilt = p.fromUp(s.elbow, s.wrist);
+    if (worst == null || tilt > worst) worst = tilt;
+  }
+  return worst;
+}
 
 /// Forearms tilting away from vertical while pressing (front view).
-FormCheck wristsOverElbows({double maxTilt = 25}) => FormCheck(
+FormCheck wristsOverElbows({double maxTilt = 25, Phrase? label}) => FormCheck(
   id: 'wrists_over_elbows',
   cue: Cues.wristsOverElbows,
+  label: label ?? const Phrase('Wrists over elbows', 'कलाई कोहनी के ऊपर'),
   timing: CheckTiming.whileMoving,
   views: const {CameraView.front},
   test: (p, _) => eachSide(
     (s) => faultIf(p[s.wrist].dy < p[s.elbow].dy && p.fromUp(s.elbow, s.wrist) > maxTilt, {s.wrist, s.elbow}),
   ),
+  measure: (p, _) {
+    final tilt = _worstForearmTilt(p);
+    return tilt == null ? null : Measure(tilt, MeasureUnit.degrees);
+  },
+  target: CheckTarget(atMost: maxTilt),
 );
 
 /// Heels coming off the floor compared with the start (side view).
-FormCheck heelsDown({double maxLift = 12}) => FormCheck(
+FormCheck heelsDown({double maxLift = 12, Phrase? label}) => FormCheck(
   id: 'heels_down',
   cue: Cues.heelsDown,
+  label: label ?? const Phrase('Heels down', 'एड़ियाँ ज़मीन पर'),
   views: const {CameraView.side},
   test: (p, _) {
     final base = p.baseline.footTilt;
@@ -252,43 +359,75 @@ FormCheck heelsDown({double maxLift = 12}) => FormCheck(
     if (base == null || !p.sees(s.heel) || !p.sees(s.toe)) return null;
     return faultIf(p.footTilt - base > maxLift, {s.heel});
   },
+  measure: (p, _) {
+    final base = p.baseline.footTilt;
+    if (base == null) return null;
+    return measureIf(p, [p.near.heel, p.near.toe], () => p.footTilt - base, MeasureUnit.degrees);
+  },
+  target: CheckTarget(atMost: maxLift),
 );
+
+/// How far the knee on side [s] sits inside the hip–ankle line, in torso
+/// lengths (front view), or null when the leg is too short on screen.
+double? _kneeInward(PoseView p, SideJoints s) {
+  final mid = p.midAnkle.dx;
+  final hip = p[s.hip], knee = p[s.knee], ankle = p[s.ankle];
+  final span = ankle.dy - hip.dy;
+  if (span.abs() < 1) return null;
+  final along = ((knee.dy - hip.dy) / span).clamp(0.0, 1.0);
+  final lineX = hip.dx + (ankle.dx - hip.dx) * along;
+  return ((lineX - mid).abs() - (knee.dx - mid).abs()) / p.torsoLength;
+}
 
 /// Knees falling inwards (front view): the knee sits inside the straight
 /// line from hip to ankle. Measuring against that line, not the ankle alone,
 /// keeps a correct wide-stance squat from being flagged.
-FormCheck kneesOut({double maxInward = 0.08, CheckTiming timing = CheckTiming.whileMoving}) => FormCheck(
+FormCheck kneesOut({double maxInward = 0.08, CheckTiming timing = CheckTiming.whileMoving, Phrase? label}) => FormCheck(
   id: 'knees_out',
   cue: Cues.kneesOut,
+  label: label ?? const Phrase('Knees over toes', 'घुटने पंजों की सीध में'),
   timing: timing,
   priority: Priority.technique,
   views: const {CameraView.front},
-  test: (p, _) {
-    final mid = p.midAnkle.dx;
-    return eachSide((s) {
-      final hip = p[s.hip], knee = p[s.knee], ankle = p[s.ankle];
-      final span = ankle.dy - hip.dy;
-      if (span.abs() < 1) return null;
-      final along = ((knee.dy - hip.dy) / span).clamp(0.0, 1.0);
-      final lineX = hip.dx + (ankle.dx - hip.dx) * along;
-      final inward = ((lineX - mid).abs() - (knee.dx - mid).abs()) / p.torsoLength;
-      return faultIf(inward > maxInward, {s.knee});
-    });
+  test: (p, _) => eachSide((s) {
+    final inward = _kneeInward(p, s);
+    return faultIf(inward != null && inward > maxInward, {s.knee});
+  }),
+  measure: (p, _) {
+    double? worst;
+    for (final s in SideJoints.both) {
+      if (!p.sees(s.hip) || !p.sees(s.knee) || !p.sees(s.ankle)) return null;
+      final v = _kneeInward(p, s);
+      if (v != null && (worst == null || v > worst)) worst = v;
+    }
+    return worst == null ? null : Measure(worst, MeasureUnit.torso);
   },
+  target: CheckTarget(atMost: maxInward),
 );
 
 /// Hips shifted to one side (front view).
-FormCheck evenWeight({double maxShift = 0.18}) => FormCheck(
+FormCheck evenWeight({double maxShift = 0.18, Phrase? label}) => FormCheck(
   id: 'even_weight',
   cue: Cues.evenWeight,
+  label: label ?? const Phrase('Weight even', 'वज़न बराबर'),
   timing: CheckTiming.whileMoving,
   views: const {CameraView.front},
   test: (p, _) => faultIf((p.midHip.dx - p.midAnkle.dx).abs() / p.torsoLength > maxShift, hips),
+  measure: (p, _) => measureIf(
+    p,
+    const [...hips, Joint.leftAnkle, Joint.rightAnkle],
+    () => (p.midHip.dx - p.midAnkle.dx).abs() / p.torsoLength,
+    MeasureUnit.torso,
+  ),
+  target: CheckTarget(atMost: maxShift),
 );
 
-/// Generic "angle at the turn" check: [value] compared with [limit].
+/// Generic "angle at the turn" check: [value] compared with [atLeast] /
+/// [atMost]. The measure is `value × unitScale` in [unit], so a value kept as
+/// "100 × torso lengths" can be shown in centimetres.
 FormCheck rangeCheck({
   required String id,
+  required Phrase label,
   required Phrase cue,
   required CheckTiming timing,
   required double Function(PoseView p) value,
@@ -297,9 +436,12 @@ FormCheck rangeCheck({
   required Set<Joint> Function(PoseView p) joints,
   int priority = Priority.range,
   Set<CameraView>? views,
+  MeasureUnit unit = MeasureUnit.degrees,
+  double unitScale = 1,
 }) => FormCheck(
   id: id,
   cue: cue,
+  label: label,
   timing: timing,
   priority: priority,
   views: views,
@@ -308,6 +450,11 @@ FormCheck rangeCheck({
     final bad = (atLeast != null && v < atLeast) || (atMost != null && v > atMost);
     return faultIf(bad, joints(p));
   },
+  measure: (p, _) => measureIf(p, joints(p), () => value(p) * unitScale, unit),
+  target: CheckTarget(
+    atLeast: atLeast == null ? null : atLeast * unitScale,
+    atMost: atMost == null ? null : atMost * unitScale,
+  ),
 );
 
 /// The leg further forward (lunges), by ankle position.

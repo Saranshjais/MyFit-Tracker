@@ -34,6 +34,7 @@ FormProgram _squat(String name, {required double maxLean}) => FormProgram(
     heelsDown(),
     leanForward(maxLean: maxLean, timing: CheckTiming.atPeak),
     rangeCheck(
+      label: const Phrase('', ''),
       id: 'depth',
       cue: _goLower,
       timing: CheckTiming.atPeak,
@@ -42,6 +43,7 @@ FormProgram _squat(String name, {required double maxLean}) => FormProgram(
       joints: (p) => p.isFront ? {...hips, ...knees} : {p.near.hip, p.near.knee},
     ),
     rangeCheck(
+      label: const Phrase('', ''),
       id: 'lockout',
       cue: Cues.standTallTop,
       timing: CheckTiming.atRest,
@@ -76,6 +78,7 @@ final legPrograms = <FormProgram>[
     driver: Driver((p) => p.kneeAngle(), workIsLower: true, minRange: 30),
     checks: [
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'locked_knees',
         cue: const Phrase("Don't lock your knees at the top", 'ऊपर घुटने लॉक न करें'),
         timing: CheckTiming.atRest,
@@ -95,6 +98,7 @@ final legPrograms = <FormProgram>[
         },
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Lower the sled until your knees reach 90 degrees', 'घुटने 90 डिग्री तक मोड़ें'),
         timing: CheckTiming.atPeak,
@@ -131,6 +135,7 @@ final legPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.ahead(p.near.wrist, p.near.ankle) > 0.35, {p.near.wrist}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase('Hinge further, push your hips back more', 'और झुकें, कूल्हे और पीछे करें'),
         timing: CheckTiming.atPeak,
@@ -139,6 +144,7 @@ final legPrograms = <FormProgram>[
         joints: (p) => {p.near.hip},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'lockout',
         cue: Cues.standTallTop,
         timing: CheckTiming.atRest,
@@ -170,6 +176,7 @@ final legPrograms = <FormProgram>[
     checks: [
       leanForward(maxLean: 25, cue: const Phrase('Keep your chest up and torso upright', 'छाती ऊपर, धड़ सीधा रखें')),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: _lungeDepth,
         timing: CheckTiming.atPeak,
@@ -190,6 +197,7 @@ final legPrograms = <FormProgram>[
     checks: [
       leanForward(maxLean: 45),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'depth',
         cue: const Phrase(
           'Lower until your front thigh is parallel',
@@ -220,6 +228,7 @@ final legPrograms = <FormProgram>[
         },
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'full_extension',
         cue: const Phrase('Straighten your legs fully at the top', 'ऊपर पैर पूरे सीधे करें'),
         timing: CheckTiming.atPeak,
@@ -248,6 +257,7 @@ final legPrograms = <FormProgram>[
         },
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'full_curl',
         cue: const Phrase('Curl your heels closer to your hips', 'एड़ियों को कूल्हों के और पास लाएँ'),
         timing: CheckTiming.atPeak,
@@ -279,6 +289,7 @@ final legPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.kneeAngle() < 155, {p.near.knee}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'height',
         cue: const Phrase('Rise higher onto your toes', 'पंजों पर और ऊपर उठें'),
         timing: CheckTiming.atPeak,
@@ -315,6 +326,7 @@ final legPrograms = <FormProgram>[
         test: (p, _) => faultIf(p.belowLine(p.near.hip, p.near.shoulder, p.near.knee) < -0.15, {p.near.hip}),
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'full_extension',
         cue: const Phrase('Push your hips all the way up and squeeze', 'कूल्हे पूरे ऊपर उठाएँ और टाइट करें'),
         timing: CheckTiming.atPeak,
@@ -323,6 +335,7 @@ final legPrograms = <FormProgram>[
         joints: (p) => {p.near.hip},
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'feet_far',
         cue: const Phrase('Move your feet a little further away', 'पैर थोड़ा आगे रखें'),
         timing: CheckTiming.atPeak,
@@ -332,6 +345,7 @@ final legPrograms = <FormProgram>[
         priority: Priority.detail,
       ),
       rangeCheck(
+        label: const Phrase('', ''),
         id: 'feet_close',
         cue: const Phrase('Bring your feet a little closer', 'पैर थोड़ा पास रखें'),
         timing: CheckTiming.atPeak,

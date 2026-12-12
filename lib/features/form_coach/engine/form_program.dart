@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import 'measure.dart';
 import 'phrases.dart';
 import 'pose.dart';
 import 'pose_view.dart';
+
+export 'measure.dart';
 
 /// When a check runs.
 enum CheckTiming {
@@ -76,6 +79,10 @@ class FormCheck {
     this.timing = CheckTiming.always,
     this.priority = Priority.technique,
     this.views,
+    this.label,
+    this.measure,
+    this.target,
+    this.isTempo = false,
   });
 
   final String id;
@@ -88,6 +95,20 @@ class FormCheck {
 
   /// Camera views this check works in. Null = every view of the program.
   final Set<CameraView>? views;
+
+  /// Short name of what good looks like ("Full stretch at the bottom"),
+  /// shown in set breakdowns. The live coach doesn't use it.
+  final Phrase? label;
+
+  /// The value the verdict is based on, for set breakdowns.
+  final MeasureFn? measure;
+
+  /// Where [measure] should be, in its unit.
+  final CheckTarget? target;
+
+  /// A speed check for the live coach. Set breakdowns judge tempo from the
+  /// time each phase takes instead, so they skip these.
+  final bool isTempo;
 
   bool runsIn(CameraView view) => views == null || views!.contains(view);
 }
