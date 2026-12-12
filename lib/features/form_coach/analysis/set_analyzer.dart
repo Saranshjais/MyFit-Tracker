@@ -253,6 +253,43 @@ Phrase? viewReason(FormCheck c, SetFrames f) {
   return views.contains(CameraView.side) ? _needsSide : _needsFront;
 }
 
+const _walkedHeadline = Headline(
+  "Moving across the picture isn't counted as reps. Do the set in one spot, side-on to the phone.",
+  'तस्वीर में आगे-पीछे चलना रेप नहीं गिना जाता। सेट एक ही जगह पर, फ़ोन की ओर साइड से करें।',
+);
+const _walkedNote = Phrase(
+  "Moments where you walked across the picture weren't counted as reps.",
+  'जिन पलों में आप तस्वीर में चल रहे थे, वे रेप नहीं गिने गए।',
+);
+
+/// The whole body moved sideways between frames [from] and [to]: the hips
+/// and the feet both ended up more than half a torso further the same way.
+/// A squat moves the hips but not the feet; a leg raise the feet but not the
+/// hips; walking moves both.
+bool _travelled(SetFrames f, int from, int to) {
+  PoseView? near(int i, int step) {
+    for (var j = i; j >= from && j <= to; j += step) {
+      final p = f.poses[j];
+      if (p != null) return p;
+    }
+    return null;
+  }
+
+  final a = near(from, 1), b = near(to, -1);
+  if (a == null || b == null) return false;
+  double? feet(PoseView p) {
+    final seen = [Joint.leftAnkle, Joint.rightAnkle].where(p.sees).toList();
+    return seen.isEmpty ? null : seen.map((j) => p[j].dx).reduce((x, y) => x + y) / seen.length;
+  }
+
+  final fa = feet(a), fb = feet(b);
+  if (fa == null || fb == null || !a.sees(a.near.hip) || !b.sees(b.near.hip)) return false;
+  final hips = b[b.near.hip].dx - a[a.near.hip].dx;
+  final steps = fb - fa;
+  if (hips.sign != steps.sign) return false;
+  return math.min(hips.abs(), steps.abs()) > 0.5 * f.scale.typicalTorsoPx;
+}
+
 Headline _formNotChecked(CameraView filmed) => filmed == CameraView.front
     ? const Headline(
         "Reps counted, but your form wasn't checked: film side-on for the full check.",
@@ -306,12 +343,13 @@ SetAnalysis _repsSet(
   _SetChecks Function(List<RepWindow> windows)? setChecks,
 }) {
   final values = signalOf(f, driver.signal, needs);
-  final windows = segmentReps(
-    values: values,
-    times: f.times,
-    workIsLower: driver.workIsLower,
-    minRange: driver.minRange,
-  );
+  final found = segmentReps(values: values, times: f.times, workIsLower: driver.workIsLower, minRange: driver.minRange);
+  // Walking into or across the picture bends the knees like a rep; it isn't.
+  final windows = [
+    for (final w in found)
+      if (profile.allowsTravel || !_travelled(f, w.start, w.finish)) w,
+  ];
+  final walked = found.length - windows.length;
   final point = trackPoint(
     f.poses,
     f.times,
@@ -438,7 +476,7 @@ SetAnalysis _repsSet(
       ),
   ];
   final headline = reps.isEmpty
-      ? noRepsHeadline
+      ? (walked > 0 ? _walkedHeadline : noRepsHeadline)
       : faultHeadline(reps: reps, checks: infos, slowerCue: profile.slowerCue, tempo: profile.tempo) ??
             (f.wrongView ? _formNotChecked(f.view) : cleanHeadline(reps));
   final line = referenceLine(f, profile);
@@ -452,7 +490,7 @@ SetAnalysis _repsSet(
     reps: reps,
     checks: infos,
     headline: headline,
-    notes: f.notes,
+    notes: [...f.notes, if (walked > 0 && reps.isNotEmpty) _walkedNote],
     phaseNames: profile.phases,
     pointLabel: profile.point.label,
     eccentric: profile.eccentric,

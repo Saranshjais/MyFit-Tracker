@@ -148,6 +148,62 @@ void main() {
     }
   });
 
+  test('detector jitter does not inflate the peak speed at 60 fps', () {
+    const reps = [CurlRep(), CurlRep()];
+    const gap = Duration(microseconds: 16667);
+    final cleanBodies = curlBodies(reps: reps, fps: 60);
+    final clean = analyzeSet(
+      exercise: 'Barbell Curl',
+      program: _program('Barbell Curl'),
+      track: trackOf(cleanBodies, gap: gap),
+      heightCm: 175,
+    );
+    final bodies = [...cleanBodies];
+    // The same 100 ms slip as at 30 fps: six frames at 60 fps.
+    for (final r in clean.reps) {
+      final at = clean.series!.frameAt(r.workAt! - const Duration(milliseconds: 400));
+      for (var i = at; i < at + 6; i++) {
+        final w = bodies[i][Joint.leftWrist]!;
+        bodies[i] = {...bodies[i], Joint.leftWrist: Landmark(w.x + 60, w.y - 60, z: w.z, likelihood: w.likelihood)};
+      }
+    }
+    final noisy = analyzeSet(
+      exercise: 'Barbell Curl',
+      program: _program('Barbell Curl'),
+      track: trackOf(bodies, gap: gap),
+      heightCm: 175,
+    );
+    expect(noisy.reps, hasLength(2));
+    for (var k = 0; k < clean.reps.length; k++) {
+      expect(noisy.reps[k].peakSpeed!, lessThan(clean.reps[k].peakSpeed! * 1.3), reason: 'rep ${k + 1}');
+    }
+  });
+
+  test('walking across the picture is not counted as reps', () {
+    // Side-on walk: knees bend with each step while the body travels.
+    final bodies = [
+      for (var i = 0; i < 150; i++)
+        () {
+          final t = i * 0.033;
+          final bend = (1 - math.cos(2 * math.pi * 1.2 * t)) / 2;
+          final body = sideBody(shin: 35 * bend, thigh: 45 * bend);
+          final dx = -400 + 7.0 * i;
+          return {
+            for (final e in body.entries)
+              e.key: Landmark(e.value.x + dx, e.value.y, z: e.value.z, likelihood: e.value.likelihood),
+          };
+        }(),
+    ];
+    final a = analyzeSet(
+      exercise: 'Walking Lunge',
+      program: _program('Walking Lunge'),
+      track: trackOf(bodies),
+      heightCm: 175,
+    );
+    expect(a.reps, isEmpty);
+    expect(a.headline.en, contains('in one spot'));
+  });
+
   test('a rep seen from its turning point leaves out the phases before it', () {
     // Starts held at the top of a curl for a moment (like a deadlift set-up
     // on the floor), lowers, then one full curl.

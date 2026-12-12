@@ -90,6 +90,7 @@ class AnalysisProfile {
     this.cycle,
     this.countPivots = false,
     this.line,
+    this.allowsTravel = false,
   });
 
   final AnalysisKind kind;
@@ -117,4 +118,8 @@ class AnalysisProfile {
 
   /// Null picks by camera view: hip line side-on, centre line from the front.
   final ReferenceLine? line;
+
+  /// Reps may carry the whole body across the picture (burpees). Otherwise
+  /// such movement is walking, not reps.
+  final bool allowsTravel;
 }

@@ -54,6 +54,29 @@ void main() {
     expect(a.checkInfo('hip_sag')!.unit, DisplayUnit.cm);
   });
 
+  test('standing before and after a plank is not hold time', () {
+    final bodies = [
+      ..._timed(5, (_) => sideBody()),
+      ..._timed(20, (_) => plankBody()),
+      ..._timed(5, (_) => sideBody()),
+    ];
+    final a = analyzeSet(exercise: 'Plank', program: _program('Plank'), track: trackOf(bodies), heightCm: 175);
+    expect(a.holdTime!.inMilliseconds / 1000, closeTo(20, 0.5));
+    expect(a.goodFormShare, closeTo(1, 0.02));
+  });
+
+  test('a plank filmed from the front is not scored', () {
+    final a = analyzeSet(
+      exercise: 'Plank',
+      program: _program('Plank'),
+      track: trackOf(_timed(15, (_) => frontBody())),
+      heightCm: 175,
+    );
+    expect(a.scored, isFalse);
+    expect(a.headline.en, contains("form wasn't checked"));
+    expect(a.notes.map((n) => n.en).any((n) => n.startsWith('Filmed from the front')), isTrue);
+  });
+
   test('a clean plank', () {
     final a = analyzeSet(
       exercise: 'Plank',

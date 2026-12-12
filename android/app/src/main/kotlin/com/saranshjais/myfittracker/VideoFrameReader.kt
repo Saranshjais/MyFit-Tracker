@@ -80,7 +80,7 @@ class VideoFrameReader(private val context: Context) {
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
         val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-        val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) format.getInteger(MediaFormat.KEY_FRAME_RATE) else 30
+        val fps = frameRate(format)
         var rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
         var frameCount = (durationUs / 1_000_000.0 * fps).toInt()
         val retriever = MediaMetadataRetriever()
@@ -121,6 +121,20 @@ class VideoFrameReader(private val context: Context) {
             "frameCount" to frameCount,
             "fps" to fps,
         )
+    }
+
+    /** Frames per second; some files store it as a decimal, some not at all. */
+    private fun frameRate(format: MediaFormat): Int {
+        if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) return 30
+        return try {
+            format.getInteger(MediaFormat.KEY_FRAME_RATE)
+        } catch (_: ClassCastException) {
+            try {
+                format.getFloat(MediaFormat.KEY_FRAME_RATE).toInt()
+            } catch (_: ClassCastException) {
+                30
+            }
+        }.coerceIn(1, 240)
     }
 
     private fun next(max: Int): List<Map<String, Any>> {

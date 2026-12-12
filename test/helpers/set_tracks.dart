@@ -31,8 +31,12 @@ class CurlRep {
 
 /// Bodies for a set of curls seen side-on at about 30 frames a second, with
 /// [restS] seconds standing still before, between and after the reps.
-List<Map<Joint, Landmark>> curlBodies({required List<CurlRep> reps, double restS = 0.6, double torso = 5}) {
-  const fps = 1000 / 33;
+List<Map<Joint, Landmark>> curlBodies({
+  required List<CurlRep> reps,
+  double restS = 0.6,
+  double torso = 5,
+  double fps = 1000 / 33,
+}) {
   int frames(double s) => math.max(1, (s * fps).round());
   double ease(double f) => (1 - math.cos(math.pi * f)) / 2;
   final out = <Map<Joint, Landmark>>[];

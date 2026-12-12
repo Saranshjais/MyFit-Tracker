@@ -3,6 +3,7 @@ import 'dart:ui' show Offset;
 
 import '../engine/analysis_profile.dart';
 import '../engine/pose_view.dart';
+import 'pose_track.dart';
 import 'set_analysis.dart';
 
 /// Where the tracked point is, how high and how fast, frame by frame.
@@ -54,16 +55,18 @@ PointMotion trackPoint(
       else
         (lowest - o.dy) / typicalTorsoPx * 100,
   ];
-  // Speed over ±2 frames (about a tenth of a second), then a 5-frame median,
-  // so a detector slip of a frame or two can't pass for a fast rep.
+  // Speed over about ±65 ms, then a median over the same span, so a
+  // detector slip of a frame or two can't pass for a fast rep. Sized in time
+  // so 60 fps video is treated like 30 fps.
+  final k = math.max(1, (0.066 / typicalFrameSeconds(times)).round());
   final raw = <double?>[];
   final rising = <bool>[];
   for (var i = 0; i < at.length; i++) {
     var a = i, b = i;
-    while (a > 0 && i - a < 2 && at[a - 1] != null) {
+    while (a > 0 && i - a < k && at[a - 1] != null) {
       a--;
     }
-    while (b < at.length - 1 && b - i < 2 && at[b + 1] != null) {
+    while (b < at.length - 1 && b - i < k && at[b + 1] != null) {
       b++;
     }
     final pa = at[a], pb = at[b];

@@ -350,7 +350,13 @@ AnalysisProfile ballisticPreset({
   required TrackedPoint point,
   required LiveValue main,
   required Map<MovePhase, Phrase> phases,
-}) => _reps(phases: phases, point: point, main: main);
+}) => AnalysisProfile(
+  kind: AnalysisKind.reps,
+  phases: phases,
+  point: point,
+  live: [main, Lives.torsoVsStart, Lives.hipsMoved],
+  allowsTravel: true,
+);
 
 /// Crunches and leg raises.
 AnalysisProfile crunchPreset({

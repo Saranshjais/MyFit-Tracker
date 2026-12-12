@@ -199,9 +199,59 @@ SetAnalysis _overTimeResult(
   );
 }
 
+/// Lying or leaning on the floor: the shoulder-to-ankle line within 45° of
+/// level. Standing up before or after a plank doesn't count as holding it.
+bool _lying(PoseView p) {
+  final shoulder = p.isFront ? p.midShoulder : p[p.near.shoulder];
+  final ankle = p.isFront ? p.midAnkle : p[p.near.ankle];
+  final d = ankle - shoulder;
+  if (d.distance == 0) return false;
+  return math.atan2(d.dy.abs(), d.dx.abs()) * 180 / math.pi < 45;
+}
+
+/// Short breaks in a hold (a missed frame, a glance) up to this long are
+/// bridged; a longer one ends it.
+const _holdBreak = Duration(seconds: 1);
+
+/// The longest stretch where [inPosition] holds, bridging short breaks.
+(int, int)? _longestStretch(List<Duration> times, bool Function(int i) inPosition) {
+  (int, int)? best;
+  int? start, end;
+  for (var i = 0; i < times.length; i++) {
+    if (!inPosition(i)) continue;
+    if (start != null && times[i] - times[end!] > _holdBreak) {
+      if (best == null || times[end] - times[start] > times[best.$2] - times[best.$1]) best = (start, end);
+      start = null;
+    }
+    start ??= i;
+    end = i;
+  }
+  if (start != null && (best == null || times[end!] - times[start] > times[best.$2] - times[best.$1])) {
+    best = (start, end!);
+  }
+  return best;
+}
+
+Headline _formNotCheckedOverTime(CameraView filmed, {required bool hold}) {
+  final angle = filmed == CameraView.front ? 'side-on' : 'from the front';
+  final angleHi = filmed == CameraView.front ? 'साइड से' : 'सामने से';
+  return hold
+      ? Headline(
+          "Hold timed, but your form wasn't checked: film $angle for the full check.",
+          'होल्ड का समय मापा गया, पर फ़ॉर्म नहीं जाँचा जा सका: पूरी जाँच के लिए $angleHi रिकॉर्ड करें।',
+        )
+      : Headline(
+          "Cadence counted, but your form wasn't checked: film $angle for the full check.",
+          'कैडेंस गिनी गई, पर फ़ॉर्म नहीं जाँचा जा सका: पूरी जाँच के लिए $angleHi रिकॉर्ड करें।',
+        );
+}
+
 SetAnalysis _holdSet(String exercise, FormProgram program, AnalysisProfile profile, SetFrames f) {
   Set<Joint> needs(PoseView p) => program.requiredJoints(f.view, p.near);
-  final span = _seenSpan(f, needs);
+  // Filmed from another angle the body line can't be judged, so any frame
+  // with the body in view counts.
+  final inPos = [for (final p in f.poses) p != null && needs(p).every(p.sees) && (f.wrongView || _lying(p))];
+  final span = _longestStretch(f.times, (i) => inPos[i]);
   final checks = breakdownChecks(program);
   if (span == null) {
     return _overTimeResult(
@@ -222,23 +272,23 @@ SetAnalysis _holdSet(String exercise, FormProgram program, AnalysisProfile profi
   final lasting = <String, List<bool>>{};
   for (final c in checks) {
     if (viewReason(c, f) != null) continue;
-    final v = _verdicts(c, f, first, last, (_) => true);
+    final v = _verdicts(c, f, first, last, (i) => inPos[i]);
     verdicts[c.id] = v;
     lasting[c.id] = _lastingFaults(v, f.times, first, last);
     if (v.unit != null) units[c.id] = v.unit!;
   }
   bool anyFault(int i) => lasting.values.any((l) => l[i]);
-  Duration goodIn(int from, int to) {
-    var good = Duration.zero;
-    for (var i = from; i < to && i <= last; i++) {
-      if (!anyFault(i)) good += _dt(f.times, i);
-    }
-    return good;
-  }
 
+  /// Share of the in-position time in frames `[from, to)` with no fault.
   double share(int from, int to) {
-    final total = f.times[math.min(to, last + 1) - 1] - f.times[from] + _dt(f.times, math.min(to, last + 1) - 1);
-    return total <= Duration.zero ? 1 : (goodIn(from, to).inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
+    var good = Duration.zero, total = Duration.zero;
+    for (var i = from; i < to && i <= last; i++) {
+      if (!inPos[i]) continue;
+      final dt = _dt(f.times, i);
+      total += dt;
+      if (!anyFault(i)) good += dt;
+    }
+    return total <= Duration.zero ? 1 : (good.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
   }
 
   final blockSpans = _blocks(f.times, first, last);
@@ -293,7 +343,10 @@ SetAnalysis _holdSet(String exercise, FormProgram program, AnalysisProfile profi
   }
   final held = holdTime.inMilliseconds / 1000;
   Headline headline;
-  if (worst == null) {
+  final nothingJudged = !blocks.any((b) => b.scored);
+  if (worst == null && nothingJudged) {
+    headline = _formNotCheckedOverTime(f.view, hold: true);
+  } else if (worst == null) {
     headline = Headline(
       'Good form throughout. Held ${held.round()} s.',
       'पूरे समय अच्छा फ़ॉर्म। ${held.round()} सेकंड होल्ड किया।',
@@ -458,6 +511,7 @@ SetAnalysis _cyclicSet(String exercise, FormProgram program, AnalysisProfile pro
   final cadenceText = cadence?.round();
   final headline =
       faultHeadline(reps: blocks, checks: infos, word: 'block', hiWord: 'हिस्सा') ??
+      (blocks.isNotEmpty && !blocks.any((b) => b.scored) ? _formNotCheckedOverTime(f.view, hold: false) : null) ??
       Headline(
         'Good form throughout.${cadenceText == null ? '' : ' Cadence $cadenceText/min.'}',
         'पूरे समय अच्छा फ़ॉर्म।${cadenceText == null ? '' : ' कैडेंस $cadenceText/मिनट।'}',

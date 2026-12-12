@@ -98,6 +98,27 @@ void main() {
     expect(segmentReps(values: values, times: times, workIsLower: false, minRange: 30), hasLength(1));
   });
 
+  test('one short return in the middle keeps every rep', () {
+    // 0 → 90 → 0 → 90 → 27 → 90 → 0 → 90 → 0: one return falls 30% short.
+    double ease(double f) => (1 - math.cos(math.pi * f)) / 2;
+    final values = <double?>[];
+    void move(double from, double to, int frames) {
+      for (var i = 1; i <= frames; i++) {
+        values.add(from + (to - from) * ease(i / frames));
+      }
+    }
+
+    void hold(double v, int frames) => values.addAll(List.filled(frames, v));
+    hold(0, 15);
+    for (final (top, bottom) in [(90.0, 0.0), (90.0, 27.0), (90.0, 0.0), (90.0, 0.0)]) {
+      move(values.last!, top, 30);
+      move(top, bottom, 45);
+    }
+    hold(0, 15);
+    final times = [for (var i = 0; i < values.length; i++) Duration(milliseconds: 33 * i)];
+    expect(segmentReps(values: values, times: times, workIsLower: false, minRange: 30), hasLength(4));
+  });
+
   test('an unfinished last rep is dropped', () {
     final s = signal([(1, 0.3, 1.5), (1, 0.3, 1.5)]);
     final rise = [for (var i = 1; i <= 30; i++) 90 * (1 - math.cos(math.pi * i / 30)) / 2];

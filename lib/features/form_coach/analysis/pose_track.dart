@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,11 @@ const _smoothGap = Duration(milliseconds: 150);
 /// the joint is seen.
 PoseTrack smoothTrack(PoseTrack raw) {
   final n = raw.frames.length;
+  // Windows are sized in time, so 60 fps video gets the same smoothing as
+  // 30 fps: a median over about 0.2 s and a mean over about 0.13 s.
+  final frame = typicalFrameSeconds(raw.frames.map((f) => f.time).toList());
+  final medianHalf = math.max(1, (0.1 / frame).round());
+  final meanHalf = math.max(1, (0.066 / frame).round());
   final out = [for (final f in raw.frames) f.pose == null ? null : Map<Joint, Landmark>.of(f.pose!.landmarks)];
   for (final joint in Joint.values) {
     // Frames where this joint is seen well.
@@ -52,8 +58,8 @@ PoseTrack smoothTrack(PoseTrack raw) {
     List<double> pass(List<double> v, double Function(List<double>) combine, int half) => [
       for (var k = 0; k < v.length; k++) combine(_window(v, times, k, half)),
     ];
-    final mx = pass(pass(xs, _median, 3), _mean, 2);
-    final my = pass(pass(ys, _median, 3), _mean, 2);
+    final mx = pass(pass(xs, _median, medianHalf), _mean, meanHalf);
+    final my = pass(pass(ys, _median, medianHalf), _mean, meanHalf);
     for (var k = 0; k < idx.length; k++) {
       final l = out[idx[k]]![joint]!;
       out[idx[k]]![joint] = Landmark(mx[k], my[k], z: l.z, likelihood: l.likelihood);
@@ -120,4 +126,13 @@ double _mean(List<double> v) => v.reduce((a, b) => a + b) / v.length;
     view: side >= front ? CameraView.side : CameraView.front,
     near: left >= right ? BodySide.left : BodySide.right,
   );
+}
+
+/// The usual time between frames, in seconds (1/30 when unknown).
+double typicalFrameSeconds(List<Duration> times) {
+  final gaps = [
+    for (var i = 1; i < times.length; i++)
+      if (times[i] > times[i - 1]) (times[i] - times[i - 1]).inMicroseconds / 1e6,
+  ]..sort();
+  return gaps.isEmpty ? 1 / 30 : gaps[gaps.length ~/ 2];
 }

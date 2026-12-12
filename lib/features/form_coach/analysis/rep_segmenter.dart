@@ -185,9 +185,13 @@ List<RepWindow> segmentReps({
       final w = pivots[k].index, e = next.index;
       final y = run.y;
       final range = y[w] - math.min(y[s], y[e]);
-      // A rep starts and ends at about the same place. One that starts
-      // halfway (the video or a gap began mid-rep) was only partly seen.
-      if (s != w && (y[s] - y[e]).abs() > _nearEnd * range) continue;
+      // A rep at the very start or end of a stretch of video that doesn't
+      // start and end at about the same place was only partly seen (the
+      // video or a gap began or ended mid-rep). Reps in the middle are whole
+      // even when one return falls short.
+      final atStartEdge = k - 1 == 0 && runTimes[s] - runTimes.first <= _edge;
+      final atEndEdge = k + 1 == pivots.length - 1 && runTimes.last - runTimes[e] <= _edge;
+      if (s != w && (atStartEdge || atEndEdge) && (y[s] - y[e]).abs() > _nearEnd * range) continue;
       final phases = _phases(y, v, s, w, e, range);
       reps.add(
         RepWindow(
@@ -202,6 +206,10 @@ List<RepWindow> segmentReps({
   }
   return reps;
 }
+
+/// A turning point this close to the start or end of a stretch of video may
+/// be where the video (or a gap) cut in, not where the person turned.
+const _edge = Duration(milliseconds: 200);
 
 /// How long someone must hold the work position at the very start for a
 /// rep starting there to count.

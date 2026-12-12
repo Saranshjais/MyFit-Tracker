@@ -292,9 +292,9 @@ class SetAnalysis {
     return null;
   }
 
-  /// Some rep's checks could be judged, so [score] means something. Holds
-  /// and cardio are scored on time in good form whenever there is a block.
-  bool get scored => kind == AnalysisKind.reps ? reps.any((r) => r.scored) : reps.isNotEmpty;
+  /// Some rep's (or block's) checks could be judged, so [score] means
+  /// something.
+  bool get scored => reps.any((r) => r.scored);
 
   /// A saved breakdown (without the frame-by-frame series).
   factory SetAnalysis.fromJson(Map<String, Object?> json) => _fromJson(json);
