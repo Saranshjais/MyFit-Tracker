@@ -377,7 +377,7 @@ SetAnalysis _fromJson(Map<String, Object?> m) {
           score: (r['score'] as num).toInt(),
           phaseTimes: {
             for (final e in ((r['phases'] as Map?) ?? const {}).entries)
-              if (_byName(MovePhase.values, e.key) case final phase?) phase: _ms(e.value)!,
+              ?_byName(MovePhase.values, e.key): _ms(e.value)!,
           },
           peakSpeed: _double(r['peakSpeed']),
           avgSpeedUp: _double(r['avgSpeedUp']),
@@ -412,7 +412,7 @@ SetAnalysis _fromJson(Map<String, Object?> m) {
     notes: [for (final n in list(m['notes'])) _readPhrase(n)],
     phaseNames: {
       for (final e in ((m['phaseNames'] as Map?) ?? const {}).entries)
-        if (_byName(MovePhase.values, e.key) case final phase?) phase: _readPhrase(e.value),
+        ?_byName(MovePhase.values, e.key): _readPhrase(e.value),
     },
     pointLabel: _readPhrase(m['pointLabel']),
     eccentric: _byName(MovePhase.values, m['eccentric']),
