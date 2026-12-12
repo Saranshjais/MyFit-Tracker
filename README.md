@@ -19,6 +19,16 @@ The visual design follows `Neon Fitness App UI Collage.png` (dark, charcoal surf
 - Workout history with per-session detail; edit duration or notes, delete a session.
 - **Live form coach** for all 53 bundled exercises: open an exercise (or the current exercise in a live session) and tap **Check my form**. The camera draws lines between your joints. When something is off, the joint turns red and the coach says what to fix (*"Push your knees out, in line with your toes"*, *"Hips are sagging. Tighten your core"*), one fix at a time, most important first. It waits until a fault lasts about half a second, doesn't repeat itself every few seconds and says *"Good, that is it"* when you fix it. It also guides set-up (*"Turn sideways…"*, *"I can't see your feet…"*). English or Hindi, chosen in More › Form Coach; spoken with the phone's text-to-speech voice, or text only. Rep counting is deliberately not part of it.
 - **Form check videos:** tap the record button on the coach screen to record exactly what you see, including the joint lines, red joints, written fixes and the coach's voice. Afterwards, play it back, **Save** it to the gallery (MyFit album) or **Share** it. Recording uses Android's screen recording, so Android asks permission each time, and it stops automatically if you leave the app.
+- **Set breakdown** for every exercise, including your own: open an exercise (or the current one in a live workout) and tap **Analyse a set**. Record the set with the camera or pick a video from the gallery. The app tracks 33 body points in every frame ("Tracking 33 points · frame 21 of 238"), then plays the video back under a breakdown:
+  - a score out of 100 for the set and for each rep
+  - the phases of each rep (for a row: stretch, pull, squeeze, lower), lit as the video plays
+  - a graph of how high your hands (or hips, shoulders, feet) are, in real centimetres, with the speed in m/s
+  - live values with numbered points on the video
+  - each rep's checks with the measured number behind every verdict
+  - phase times, peak speed, and speed compared with rep 1
+  - one main fix with its numbers, for example *"Lower slower: 0.6 s down, aim for 1.5 to 3 s (reps 2–4)"*
+  
+  Holds (plank) are scored on time held in good form. Cardio gets a cadence (steps, strokes or jumps per minute) and posture checks in 10-second blocks. Custom exercises get a breakdown of range, pace and control, since the app doesn't know their form rules. A check whose joints weren't seen says **Not checked**, never passed. Centimetres come from your height in Profile. From a workout, **Log 8 reps** fills in the set. **Save video** (Android) records the breakdown playing once, to keep or share. A speaker button reads the score and the fix aloud, in English or Hindi. Every breakdown's numbers are kept, so the exercise page shows your last score and the trend.
 
 **Nutrition**
 - Daily food diary with date navigation, meal categories (Breakfast, Lunch, Evening Snack, Dinner, Other Snacks, plus your own).
@@ -58,6 +68,7 @@ The visual design follows `Neon Fitness App UI Collage.png` (dark, charcoal surf
 | Backup files | `file_picker` (Android system file dialogs) |
 | Form coach | `camera`, Google ML Kit pose detection (`google_mlkit_pose_detection`, on-device), `flutter_tts` |
 | Form videos | Android MediaProjection + MediaRecorder (`MainActivity.kt`, `ScreenRecordService.kt`), `video_player`, `gal`, `share_plus` |
+| Set breakdowns | Android MediaExtractor + MediaCodec frame reader (`VideoFrameReader.kt`) feeding ML Kit in Dart, `camera` (recording), `video_player`, `file_picker` |
 | Tests | `flutter_test`, `sqflite_common_ffi` (real SQLite in tests) |
 
 Decisions:
@@ -66,6 +77,12 @@ Decisions:
 - **No exercise photos.** The body diagram is drawn in code, so a missing image can never break a screen.
 - **Form coach rules are plain Dart, one program per exercise** (`lib/features/form_coach/programs/`). Each program names the camera view it needs (side-on or facing the phone), the joints that must be visible, the main movement (usually one joint angle, used to find the bottom and top of each rep) and its checks. A check is a joint-angle or position test with a fix in English and Hindi, a priority (safety first) and a timing: every frame, while moving, at the deepest point, at the start position, or over the whole rep. The engine (`lib/features/form_coach/engine/`) has no camera code, so it is unit-tested with stick-figure poses.
 - **Videos are made by recording the coach screen** rather than drawing on camera video afterwards. What you see is exactly what gets saved, with no video processing code.
+- **Set breakdowns reuse the form coach's rules.** Every check carries a short label, the value it measures and its target. So a breakdown can show "Full stretch at the bottom: 168°, aim ≥ 145°", and a test checks on hundreds of sample poses that the number always agrees with the verdict.
+  - **Reps:** found by turning points of the program's main movement over the whole clip; a movement smaller than its range threshold, or a rep seen only partly (after a gap or at the start of the video), doesn't count.
+  - **Phases:** split by speed, so a smooth start or stop doesn't shorten them.
+  - **Centimetres:** from body segment lengths and your height, so they work even if you never stand up straight (bench, plank, rows). They are right for movement in your body's plane while the phone stays still.
+  - **What the graph follows:** a body point, so "Hands" stands in for the dumbbell.
+  - **Where the code lives:** the analysis is in `lib/features/form_coach/analysis/`, with no camera code.
 - **Limits are stated, not hidden.** On bench, machine and cable exercises the equipment hides some joints, so those programs check less and say so in the coach's "What the coach checks" sheet. Thresholds are deliberately lenient: missing a small fault is better than nagging good form. They are best tuned against real workouts.
 
 ## Project structure
@@ -163,7 +180,7 @@ Never commit the keystore or `key.properties`.
 
 ## Database
 
-SQLite file `myfit_tracker.db`, schema version 4, foreign keys on. Tables:
+SQLite file `myfit_tracker.db`, schema version 5, foreign keys on. Tables:
 
 | Table | Purpose |
 |---|---|
@@ -178,14 +195,16 @@ SQLite file `myfit_tracker.db`, schema version 4, foreign keys on. Tables:
 | `meal_categories` | Default and custom meal names |
 | `water_logs`, `body_weight_logs` (one per date), `body_measurements` (cm) | Tracking |
 | `reminder_settings` | Reminder on/off, time, water interval |
+| `form_analyses` | Saved set breakdowns: score, reps, kind and a JSON summary of every rep and check (numbers only, never the video) |
 
 Dates are stored as local `YYYY-MM-DD` keys, so entries stay on the day they were logged; timestamps are UTC ISO-8601.
 
 **Migrations** run in one transaction, schema steps first and then data backfills:
 - **v1 → v2** (from the original prototype: `exercises` and `completed`). Existing exercises keep their ids and get instructions filled in, custom ones are flagged, and each date in `completed` becomes a completed session labelled “Imported from an earlier app version”.
 - **v2 → v3.** Adds `target_muscles` and `assist_muscles` to `exercises` and fills them in for the bundled exercises; custom exercises are left untouched. Restoring a backup made before v3 fills them in the same way.
+- **v4 → v5.** Adds `form_analyses`. Backups made before v5 restore with no breakdowns.
 
-Add future changes as a new `if (from < 4)` step in `AppDatabase.open`. The muscle list lives in `lib/features/exercises/muscles.dart`; its ids are stored in the database, so never rename them.
+Add future changes as a new `if (from < 6)` step in `AppDatabase.open`. The muscle list lives in `lib/features/exercises/muscles.dart`; its ids are stored in the database, so never rename them.
 
 ## Backup and restore
 
@@ -195,7 +214,7 @@ More › Backup & Restore.
 
 The app does **not** back up to any cloud, and Android auto-backup is disabled for privacy. Uninstalling deletes the data, so export regularly.
 
-**Permissions.** Notifications, vibration, reminder alarms (including after a restart), the microphone, the camera, and screen recording (a foreground service while a video is recorded). There is no internet permission: ML Kit's library asks for it for optional usage reporting, and the app manifest removes it (`tools:node="remove"`), since the pose model is built into the app. Debug builds keep internet for `flutter run`. The microphone is used while you tap **Speak** (Android's speech service, usually Google's, turns speech into text and may send the audio to its servers unless an offline speech pack is installed; typing a meal stays entirely on the phone) and for the sound in form-check videos. The camera picture is analysed on the phone and never stored; form-check videos are kept in the app's cache until you save them to the gallery; leaving the review without saving deletes the video, and any left behind (for example if the app was closed during the review) are cleared the next time you record. Videos leave the phone only if you share them. On Android 10 and older, saving to the gallery uses the storage permission (`WRITE_EXTERNAL_STORAGE`, limited to API 29 and below, with `requestLegacyExternalStorage`); the implied read permission is removed.
+**Permissions.** Notifications, vibration, reminder alarms (including after a restart), the microphone, the camera, and screen recording (a foreground service while a video is recorded). There is no internet permission: ML Kit's library asks for it for optional usage reporting, and the app manifest removes it (`tools:node="remove"`), since the pose model is built into the app. Debug builds keep internet for `flutter run`. The microphone is used while you tap **Speak** (Android's speech service, usually Google's, turns speech into text and may send the audio to its servers unless an offline speech pack is installed; typing a meal stays entirely on the phone) and for the sound in form-check videos. The camera picture is analysed on the phone and never stored. Set breakdowns read the video on the phone; a set recorded in the app (or the picker's copy of a gallery video) is deleted from the app's cache when you leave the breakdown, and only the numbers are kept; form-check videos are kept in the app's cache until you save them to the gallery; leaving the review without saving deletes the video, and any left behind (for example if the app was closed during the review) are cleared the next time you record. Videos leave the phone only if you share them. On Android 10 and older, saving to the gallery uses the storage permission (`WRITE_EXTERNAL_STORAGE`, limited to API 29 and below, with `requestLegacyExternalStorage`); the implied read permission is removed.
 
 ## Nutrition data: sources and limits
 
@@ -224,6 +243,8 @@ None of this is medical advice.
 - Session duration is the time from start to finish; if you leave a session open, fix it from the summary menu.
 - Android only. There is no iOS project, and the UI text is English only.
 - No cloud sync; backups are manual files.
+- Set breakdowns read videos on Android only for now. On an iPhone build, **Analyse a set** says so instead of reading the video. Save video is Android-only too, because it uses screen recording.
+- Set breakdown centimetres assume the phone stays still and you move in the plane the camera sees. The graph follows a body point (your hands), not the weight itself. Thresholds are lenient and best tuned against real sets.
 - Speaking a meal depends on the phone's speech service and matches only foods in your list plus the built-in Hindi/English names. Always review the list before adding.
 
 ## Future improvements
@@ -252,3 +273,13 @@ None of this is medical advice.
 14. More › Form Coach › Hindi → open the coach → lines are in Hindi, spoken if the phone has a Hindi voice (otherwise a note says text only). Mute/unmute from the coach screen.
 15. Tap record → allow screen recording (and the microphone the first time) → do a few reps → stop → the video plays with the joint lines and fixes → Save (appears in the gallery's MyFit album) → Share to another app. Start another recording and press Home: recording stops, and the review opens when you come back.
 16. Check that the joint lines sit on your body with both the front and back camera (the front camera preview is mirrored).
+17. Set breakdown, curls: Library › Biceps Curl › **Analyse a set** → height pre-filled → **Record a set** → 3-2-1 → do 4 curls side-on, lowering one of them fast → stop. Progress counts frames, then the breakdown plays:
+    - four rep cards
+    - the phase tabs follow the video
+    - the graph's playhead moves with the video
+    - the fast rep fails "Lowering time" and the main fix says how many seconds it took
+    - tapping a rep card jumps to that rep
+18. Pick a gallery video filmed from the front for a side-on exercise → a note says checks that need a side view were skipped, and those show **Not checked**.
+19. Start a workout → current exercise → the insights icon → analyse → **Log N reps** → the set is filled in.
+20. **Save video** → allow screen recording → the breakdown plays once and the video review opens → Save to the gallery.
+21. Plank breakdown → hold time, good-form share and 10-second blocks; Treadmill Run → cadence per minute.
